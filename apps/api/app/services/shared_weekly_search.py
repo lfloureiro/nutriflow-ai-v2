@@ -71,7 +71,12 @@ def _candidate_hint_key(
     )
     # Each candidate must use the same schema during a weekly search.
     # The per-candidate fallback is retained for isolated hint-key callers.
-    if use_structured_ranking if use_structured_ranking is not None else has_structured_traits:
+    structured_ranking = (
+        has_structured_traits
+        if use_structured_ranking is None
+        else use_structured_ranking
+    )
+    if structured_ranking:
         return (
             -evaluation.weekly_mandatory_support_participants,
             -evaluation.weekly_mandatory_support_total,
