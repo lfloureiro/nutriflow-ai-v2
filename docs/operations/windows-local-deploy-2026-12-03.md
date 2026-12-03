@@ -50,3 +50,19 @@ Invoke-WebRequest http://127.0.0.1:5173/@vite/client -UseBasicParsing
 - Verify repeated deployments remain idempotent and preserve family data.
 - The pure `-VerifyApiCandidateOnly` smoke path does not by itself prove the live Windows child-termination path.
 - Keep PR #76 as draft until CI and user acceptance are complete.
+
+## Weekly planning HTTP 500 while managed API logs are frozen
+
+At 2026-12-03 14:17:58 local time the managed `api.err.log` stopped after Alembic startup lines, yet `/api/health` continued to respond. That is **not** proof the logged Python process serves HTTP: another Uvicorn process or a disconnected log stream is possible. The 2026-12-03 deploy of this revision reported `files changed: 0` and did not restart either service; the launcher/child shutdown fix has **not** yet been exercised in a live restart.
+
+Read-only triage on PowerShell 5.1:
+
+```powershell
+cd D:\Python\nutriflow-ai-v2
+git pull --ff-only origin codex/ux-drawer-next-batch-20261119
+.\tools\diagnose-local-api.ps1
+```
+
+This checks both health paths, records local launcher/child relationships, gathers port observations, and queries PostgreSQL client wait metadata and advisory lock states without logging SQL queries or family contents. Do **not** forcibly stop processes or run `deploy.cmd -ForceRestart` until the active listener is identified and the log discrepancy explained.
+
+To obtain the actual HTTP 500 cause, use Chrome DevTools -> Network -> Fetch/XHR -> reproduce the weekly generation -> select the `weekly-planning/proposals` POST -> **Response**. A development server with `APP_DEBUG=true` may include an exception traceback directly in that body. Share only the exception type and relevant stack frames after removing any private family/nutrition data and secrets. If the response is only `Internal Server Error`, the backend must be instrumented after determining which Python process is actually serving requests.
