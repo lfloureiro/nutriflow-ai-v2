@@ -33,6 +33,15 @@ function Run([string]$exe,[string[]]$arg,[string]$cwd=$root) {
         if ($LASTEXITCODE -ne 0) { throw ('Command failed: ' + $exe + ' ' + ($arg -join ' ')) }
     } finally { Pop-Location }
 }
+function DiffBaseRevision([string]$trackedRevision,[string]$checkoutRevision) {
+    # Operators commonly pull the PR branch before invoking deploy.cmd.
+    # Comparing only HEAD-before/HEAD-after would silently skip code changes
+    # already fetched into the checkout. The deployed state is authoritative.
+    if (-not [string]::IsNullOrWhiteSpace($trackedRevision)) {
+        return $trackedRevision.Trim()
+    }
+    return $checkoutRevision
+}
 function Executable([string]$name) {
     $cmd = Get-Command $name -ErrorAction SilentlyContinue
     if (-not $cmd) { throw ('Missing executable: ' + $name) }
@@ -824,6 +833,10 @@ if ($VerifyApiCandidateOnly) {
     if ($null -ne (SelectFreshApiLaunch $fakeApi @() 'C:\other\python.exe' $apiArgs $pythonPath)) {
         throw 'Unexpected Python executable must reject fresh API process.'
     }
+    if ((DiffBaseRevision 'deployed-sha' 'checked-out-sha') -ne 'deployed-sha' -or
+        (DiffBaseRevision '' 'checked-out-sha') -ne 'checked-out-sha') {
+        throw 'Deploy must diff from tracked deployment revision, not already-pulled HEAD.'
+    }
     Write-Host 'Windows duplicate-Uvicorn and fresh API launch verification tests passed.'
     exit 0
 }
@@ -925,10 +938,20 @@ $after = (& $git -C $root rev-parse HEAD).Trim()
 # Keep this as an actual array even when no files changed.
 # PowerShell's expression assignment collapses an empty @() to $null.
 $changed = @()
-if ($before -ne $after) {
-    $changed = @(& $git -C $root diff --name-only $before $after)
-    if ($LASTEXITCODE -ne 0) { throw 'git diff failed after updating the repository.' }
+$trackedRevision = if ($previous) { [string]$previous.revision } else { '' }
+$diffBase = DiffBaseRevision $trackedRevision $before
+if ($diffBase -ne $after) {
+    # Refuse a stale/deleted or diverged saved revision. Never mistake a
+    # manually changed checkout for an already deployed service.
+    & $git -C $root merge-base --is-ancestor $diffBase $after
+    if ($LASTEXITCODE -ne 0) {
+        throw ('Tracked deployment revision ' + $diffBase +
+            ' is not an ancestor of ' + $after + '. Resolve state/history manually.')
+    }
+    $changed = @(& $git -C $root diff --name-only $diffBase $after)
+    if ($LASTEXITCODE -ne 0) { throw 'git diff failed against tracked deployment revision.' }
 }
+Write-Host ('Change comparison base (last deployed): ' + $diffBase)
 $apiChanged = $ForceRestart -or $adoptedApi -or -not $apiRunning -or
     @($changed | Where-Object { $_ -match '^(apps/api/|database/|alembic\.ini$|compose\.yml$|deploy\.ps1$)' }).Count -gt 0
 $webChanged = $ForceRestart -or $adoptedWeb -or -not $webRunning -or
@@ -978,5 +1001,9 @@ if (-not (Healthy ('http://127.0.0.1:' + $ApiPort + '/openapi.json')) -or
     -not (Healthy ('http://127.0.0.1:' + $WebPort + '/'))) {
     throw 'Final API/web health checks failed.'
 }
+# Record the last successfully verified deployment even when neither
+# service needed a restart. This prevents a permanently stale revision state.
+$state.revision = $after
+Save $state
 Write-Host ('Deployment successful: ' + $after)
 Write-Host ('Open http://127.0.0.1:' + $WebPort + '/')
