@@ -459,3 +459,75 @@ def test_exact_dinner_rotation_prioritizes_distinct_eligible_recipes() -> None:
     assert result.search_strategy == "exact"
     assert result.selected_plan is not None
     assert result.selected_plan.repeated_dinner_count == 0
+
+
+
+def test_exact_search_can_rank_mixed_categorized_and_uncategorized_recipes() -> None:
+    """An uncategorized candidate must compare against a classified recipe."""
+    day = MONDAY
+    slot = SharedWeeklyPlanningSlot(
+        slot_key="lunch:mixed",
+        planning_date=day,
+        meal_type="lunch",
+        candidates=(
+            _candidate(
+                "classified:fish",
+                planning_date=day,
+                score="0.0",
+                planning_category="fish",
+                primary_protein="cod",
+            ),
+            _candidate("uncategorized", planning_date=day, score="0.0"),
+        ),
+    )
+    result = optimize_shared_weekly_slots_scalable((slot,), max_combinations=10)
+    assert result.search_strategy == "exact"
+    assert result.selected_plan is not None
+    assert len(result.selected_plan.choices) == 1
+    assert result.evaluated_combinations == 2
+
+
+def test_bounded_search_can_rank_mixed_recipe_metadata_at_each_beam_stage() -> None:
+    """Regression: a tuple/int TypeError occurred at next_beam.sort.
+
+    Every stage can contain equally scored plans where one recipe has
+    planning_category/primary_protein and another has neither field.
+    """
+    slots = []
+    for offset in range(3):
+        day = MONDAY + timedelta(days=offset)
+        slots.append(
+            SharedWeeklyPlanningSlot(
+                slot_key=f"lunch:mixed:{offset}",
+                planning_date=day,
+                meal_type="lunch",
+                candidates=(
+                    _candidate(
+                        f"classified:{offset}",
+                        planning_date=day,
+                        score="0.0",
+                        planning_category="fish",
+                        primary_protein="cod",
+                    ),
+                    _candidate(
+                        f"uncategorized:{offset}",
+                        planning_date=day,
+                        score="0.0",
+                    ),
+                ),
+            )
+        )
+    # 2**3=8 combinations; budget 6 enters the bounded beam path, where
+    # the first stage retains two mixed-metadata plans and sorts both.
+    first = optimize_shared_weekly_slots_scalable(tuple(slots), max_combinations=6)
+    again = optimize_shared_weekly_slots_scalable(tuple(slots), max_combinations=6)
+    assert first.search_strategy == "bounded"
+    assert first.search_space_size == 8
+    assert first.selected_plan is not None
+    assert again.selected_plan is not None
+    assert len(first.selected_plan.choices) == 3
+    assert (
+        tuple(choice.candidate.selection_key for choice in first.selected_plan.choices)
+        == tuple(choice.candidate.selection_key for choice in again.selected_plan.choices)
+    )
+    assert first.evaluated_combinations <= 6
