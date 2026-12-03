@@ -1,0 +1,52 @@
+# Windows local deploy: Uvicorn launcher and child PID (2026-12-03)
+
+## Observed configuration
+
+- Local checkout: `D:\Python\nutriflow-ai-v2`.
+- API: `127.0.0.1:8000`, `/api/health` responds with `status: ok`, `application: NutriFlow AI`, `environment: development`.
+- Frontend: `127.0.0.1:5173`, Vite endpoint responds successfully.
+- Windows `Get-NetTCPConnection -State Listen` may return no API rows, while `netstat -ano -p TCP` reports an API listener with owner PID 0. Neither result authorizes killing another process.
+- Confirmed API startup on 2026-12-03: tracked venv launcher PID 356220, direct Python/Uvicorn child PID 351496. These are example PIDs, not persistent identifiers.
+- Confirmed frontend Vite PID 354564 matched the tracked state and the actual socket owner.
+- All health checks succeeded at repository commit `8cd9c5fa1b131d18395cfa82e445060304402796`.
+
+## Corrective action
+
+`deploy.ps1` now discovers a **direct child** of a tracked, trusted Uvicorn launcher before stopping the managed API. The child must:
+1. Be named `python.exe` and be a child of the *current tracked* launcher.
+2. Have the exact NutriFlow venv Python path and the `uvicorn app.main:app` entrypoint in its command line.
+3. Match the expected loopback host and API port.
+4. Have been created at or after the launch time (allowing a 2-second timestamp tolerance).
+5. Be unique, and not conflict with any nonzero IPv4 socket owner Windows reports.
+
+Before termination, the child's live creation time is checked again. The verified child is stopped first, then the original launcher (if still running and still identified by its recorded start time). The port must subsequently become reliably free before launching a replacement. If identity cannot be established, the deploy aborts instead of stopping an arbitrary process.
+
+This is a Windows process-management fix only; no application schema, recipe, family, or meal-plan data is changed by the code fix.
+
+## Safe validation on the Windows workstation
+
+First update the local checkout **before running the deploy command**: a running PowerShell script cannot use new functions it downloads halfway through execution.
+
+```powershell
+cd D:\Python\nutriflow-ai-v2
+git status --short
+git pull --ff-only origin codex/ux-drawer-next-batch-20261119
+.\deploy.ps1 -VerifyApiCandidateOnly
+.\deploy.ps1 -Diagnose
+```
+
+If these read-only checks pass, run `.\deploy.cmd`. The real deploy performs its usual dependency/migration/update checks and may restart services; it is **not** a read-only test. Do not use `Stop-Process` against PID 0, generic Python/Node processes, or all processes bound to the port.
+
+After deployment:
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/health
+Invoke-WebRequest http://127.0.0.1:5173/@vite/client -UseBasicParsing
+.\deploy.ps1 -Diagnose
+```
+
+## Remaining verification
+
+- Execute the actual process-tree restart on Windows PowerShell 5.1 and inspect the result.
+- Verify repeated deployments remain idempotent and preserve family data.
+- The pure `-VerifyApiCandidateOnly` smoke path does not by itself prove the live Windows child-termination path.
+- Keep PR #76 as draft until CI and user acceptance are complete.
