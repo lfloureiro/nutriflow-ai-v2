@@ -560,20 +560,40 @@ function StopManaged([int]$port,$entry) {
             }
         }
     }
-    # The launcher normally exits when its child exits. Only terminate the
-    # original, exact process when it still exists with the saved start time.
-    $remaining = Get-Process -Id $process.Id -ErrorAction SilentlyContinue
-    if ($remaining) {
-        if ($remaining.StartTime.ToUniversalTime().ToString('o') -ne
-            [string]$entry.start_utc) {
-            throw ('Tracked PID ' + $process.Id +
+    # On Windows the venv launcher usually exits *as soon as its child exits*.
+    # A cached Get-Process object can then have StartTime=$null. Do not call
+    # ToUniversalTime on it or confuse its exit with a launch failure.
+    # Query the live CIM record (if any), and use a Process object as the stop
+    # target rather than re-resolving a potentially recycled PID.
+    $trackedId = [int]$entry.pid
+    $liveInfo = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $trackedId) -ErrorAction SilentlyContinue
+    if ($null -ne $liveInfo) {
+        $startedAt = [datetime]$liveInfo.CreationDate
+        $expectedAt = [datetime]::Parse([string]$entry.start_utc).ToUniversalTime()
+        if ([Math]::Abs(($startedAt.ToUniversalTime() - $expectedAt).TotalSeconds) -gt 2) {
+            throw ('Tracked PID ' + $trackedId +
                 ' changed identity before shutdown. No other PID terminated.')
         }
-        Write-Host ('Stopping managed PID ' + $process.Id + ' on port ' + $port)
-        Stop-Process -Id $process.Id -ErrorAction Stop
-        try { Wait-Process -Id $process.Id -Timeout 15 -ErrorAction Stop }
-        catch {
-            if (Get-Process -Id $process.Id -ErrorAction SilentlyContinue) { throw }
+        $remaining = Get-Process -Id $trackedId -ErrorAction SilentlyContinue
+        if ($null -ne $remaining) {
+            Write-Host ('Stopping managed PID ' + $trackedId + ' on port ' + $port)
+            try {
+                Stop-Process -InputObject $remaining -ErrorAction Stop
+            } catch {
+                # The verified launcher can exit spontaneously between the
+                # CIM lookup and Stop-Process. Accept only if it is now gone.
+                $stillThere = Get-CimInstance Win32_Process -Filter (
+                    'ProcessId=' + $trackedId
+                ) -ErrorAction SilentlyContinue
+                if ($null -ne $stillThere) { throw }
+            }
+            try { Wait-Process -Id $trackedId -Timeout 15 -ErrorAction Stop }
+            catch {
+                $stillThere = Get-CimInstance Win32_Process -Filter (
+                    'ProcessId=' + $trackedId
+                ) -ErrorAction SilentlyContinue
+                if ($null -ne $stillThere) { throw }
+            }
         }
     }
     $role = if ($port -eq $WebPort) { 'frontend' } else { 'api' }
