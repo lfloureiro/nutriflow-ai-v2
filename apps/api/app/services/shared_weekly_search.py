@@ -18,6 +18,7 @@ from app.services.shared_weekly_multi_slot_planning import (
     _evaluate_choices,
     _normalize_slots,
     _ranking_key,
+    _uses_structured_weekly_ranking,
     optimize_shared_weekly_slots,
 )
 from app.services.weekly_multi_slot_planning import DEFAULT_MAX_COMBINATIONS
@@ -47,6 +48,7 @@ def _candidate_hint_key(
     previous_main_category: str | None = None,
     previous_main_protein: str | None = None,
     meal_type: str | None = None,
+    use_structured_ranking: bool | None = None,
 ) -> tuple[object, ...]:
     evaluation = candidate.evaluation
     rank = evaluation.rank if evaluation.rank is not None else 1_000_000
@@ -67,7 +69,9 @@ def _candidate_hint_key(
         evaluation.planning_category is not None
         or evaluation.primary_protein is not None
     )
-    if has_structured_traits:
+    # Each candidate must use the same schema during a weekly search.
+    # The per-candidate fallback is retained for isolated hint-key callers.
+    if use_structured_ranking if use_structured_ranking is not None else has_structured_traits:
         return (
             -evaluation.weekly_mandatory_support_participants,
             -evaluation.weekly_mandatory_support_total,
@@ -158,6 +162,9 @@ def optimize_shared_weekly_slots_scalable(
             search_truncated=False,
         )
 
+    use_structured_ranking = _uses_structured_weekly_ranking(
+        ordered_slots, eligible_by_slot
+    )
     search_space_size = prod(len(candidates) for candidates in eligible_by_slot)
     if search_space_size <= max_combinations:
         exact = optimize_shared_weekly_slots(slots, max_combinations=max_combinations)
@@ -180,14 +187,21 @@ def optimize_shared_weekly_slots_scalable(
         ordered_candidates = tuple(
             sorted(
                 candidates,
-                key=lambda candidate: _candidate_hint_key(candidate, meal_type=slot.meal_type),
+                key=lambda candidate: _candidate_hint_key(
+                    candidate,
+                    meal_type=slot.meal_type,
+                    use_structured_ranking=use_structured_ranking,
+                ),
             )
         )
 
         expansions: list[tuple[tuple[object, ...], tuple[SharedWeeklyPlanChoice, ...]]] = []
         for state in beam:
             previous_choices = state.choices if state is not None else ()
-            previous_key = _ranking_key(state) if state is not None else ()
+            previous_key = (
+                _ranking_key(state, use_structured_ranking=use_structured_ranking)
+                if state is not None else ()
+            )
             previous_candidate_counts = dict(
                 Counter(
                     choice.candidate.evaluation.candidate_key
@@ -232,6 +246,7 @@ def optimize_shared_weekly_slots_scalable(
                                 meal_type=slot.meal_type,
                                 previous_main_category=previous_main_category,
                                 previous_main_protein=previous_main_protein,
+                                use_structured_ranking=use_structured_ranking,
                             ),
                             previous_key,
                             tuple(
@@ -268,10 +283,19 @@ def optimize_shared_weekly_slots_scalable(
                 search_space_size=search_space_size,
                 search_truncated=True,
             )
-        next_beam.sort(key=_ranking_key)
+        next_beam.sort(
+            key=lambda plan: _ranking_key(
+                plan, use_structured_ranking=use_structured_ranking
+            )
+        )
         beam = next_beam[:stage_budget]
 
-    selected = min(beam, key=_ranking_key) if beam else None
+    selected = (
+        min(beam, key=lambda plan: _ranking_key(
+            plan, use_structured_ranking=use_structured_ranking
+        ))
+        if beam else None
+    )
     return SharedWeeklySearchResult(
         engine_version=ENGINE_VERSION,
         family_id=family_id,
