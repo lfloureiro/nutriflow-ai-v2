@@ -329,15 +329,34 @@ def _evaluate_choices(
     )
 
 
-def _ranking_key(plan: SharedWeeklyPlanEvaluation) -> tuple[object, ...]:
-    selection_keys = tuple(choice.candidate.selection_key for choice in plan.choices)
-    has_structured_traits = any(
-        choice.candidate.evaluation.planning_category is not None
-        or choice.candidate.evaluation.primary_protein is not None
-        for choice in plan.choices
-        if choice.meal_type in {"lunch", "dinner"}
+def _uses_structured_weekly_ranking(
+    ordered_slots: tuple[SharedWeeklyPlanningSlot, ...],
+    eligible_by_slot: tuple[tuple[SharedWeeklyPlanningCandidate, ...], ...],
+) -> bool:
+    """Choose one comparable ranking layout for the entire search space.
+
+    Selecting the layout per plan produces mixed-length keys (and can compare
+    a tuple of selection keys to an integer) when some recipes lack category
+    or protein metadata. The rule must be fixed before exploring candidates.
+    """
+    return any(
+        slot.meal_type in {"lunch", "dinner"}
+        and (
+            candidate.evaluation.planning_category is not None
+            or candidate.evaluation.primary_protein is not None
+        )
+        for slot, candidates in zip(ordered_slots, eligible_by_slot, strict=True)
+        for candidate in candidates
     )
-    if has_structured_traits:
+
+
+def _ranking_key(
+    plan: SharedWeeklyPlanEvaluation,
+    *,
+    use_structured_ranking: bool,
+) -> tuple[object, ...]:
+    selection_keys = tuple(choice.candidate.selection_key for choice in plan.choices)
+    if use_structured_ranking:
         return (
             -plan.mandatory_support_participants,
             -plan.mandatory_support_total,
@@ -428,7 +447,21 @@ def optimize_shared_weekly_slots(
             continue
         feasible.append(plan)
 
-    selected = min(feasible, key=_ranking_key) if feasible else None
+    # Use one ranking schema for *all* feasible choices. A plan with no
+    # categorized recipes must still be comparable to a categorized plan.
+    use_structured_ranking = _uses_structured_weekly_ranking(
+        ordered_slots, eligible_by_slot
+    )
+    selected = (
+        min(
+            feasible,
+            key=lambda plan: _ranking_key(
+                plan, use_structured_ranking=use_structured_ranking
+            ),
+        )
+        if feasible
+        else None
+    )
     return SharedWeeklyMultiSlotPlanningResult(
         engine_version=ENGINE_VERSION,
         family_id=family_id,
