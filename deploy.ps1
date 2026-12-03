@@ -474,14 +474,98 @@ function WaitPortFree([int]$port,[string]$role,[int]$seconds=12) {
     Show-PortDiagnostics $port $role
     return $false
 }
+function SelectVerifiedApiLauncherChild([int]$port,$launcher) {
+    # Windows venv's python.exe can spawn the interpreter that actually serves
+    # Uvicorn. Find only the exact, recent, direct child of our tracked launch.
+    # This never selects a process by OpenAPI title or by age alone.
+    if (-not $launcher -or $launcher.ProcessName -notmatch '^python' -or
+        -not (TestLocalApiPid $port $launcher.Id)) { return $null }
+    $expectedPython = Join-Path $root '.venv\Scripts\python.exe'
+    $children = @(Get-CimInstance Win32_Process -Filter (
+        'ParentProcessId = ' + $launcher.Id
+    ) -ErrorAction Stop)
+    $verified = @()
+    foreach ($child in $children) {
+        if ([string]$child.Name -ine 'python.exe') { continue }
+        $line = ([string]$child.CommandLine).Replace('/', '\')
+        $valid = $line.IndexOf($expectedPython,
+                [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+            $line -match 'uvicorn\s+app[.]main:app' -and
+            $line -match ('--port\s+' + $port + '(?:\s|$)') -and
+            $line -match '--host\s+127[.]0[.]0[.]1(?:\s|$)' -and
+            ([datetime]$child.CreationDate).ToUniversalTime() -ge
+                $launcher.StartTime.ToUniversalTime().AddSeconds(-2)
+        if (-not $valid) {
+            throw ('Unverified Python child PID ' + $child.ProcessId +
+                ' of tracked NutriFlow launcher ' + $launcher.Id +
+                '. Refusing to terminate any process.')
+        }
+        $verified += $child
+    }
+    if ($verified.Count -gt 1) {
+        throw ('Multiple Uvicorn child processes under launcher ' +
+            $launcher.Id + '. Refusing ambiguous process-tree shutdown.')
+    }
+    if ($verified.Count -eq 1) { return $verified[0] }
+    return $null
+}
 function StopManaged([int]$port,$entry) {
     $process = StateEntry $port $entry
     if ($null -eq $process) { return }
-    Write-Host ('Stopping managed PID ' + $process.Id + ' on port ' + $port)
-    Stop-Process -Id $process.Id
-    try { Wait-Process -Id $process.Id -Timeout 15 -ErrorAction Stop }
-    catch {
-        if (Get-Process -Id $process.Id -ErrorAction SilentlyContinue) { throw }
+    $apiChild = $null
+    if ($port -eq $ApiPort -and (IsTrustedLaunch $entry)) {
+        # The saved PID is the venv launcher on Windows, while the actual
+        # HTTP server can be its child. Stopping only the launcher leaves an
+        # orphaned API listening on port 8000.
+        $apiChild = SelectVerifiedApiLauncherChild $port $process
+        $socketOwner = SelectLoopbackSocketOwner @(Listener $port)
+        if ($null -ne $socketOwner -and $socketOwner -ne $process.Id -and
+            ($null -eq $apiChild -or $socketOwner -ne [int]$apiChild.ProcessId)) {
+            throw ('API socket owner PID ' + $socketOwner +
+                ' does not match the tracked launcher or its verified child. ' +
+                'No process terminated.')
+        }
+        if ($null -eq $socketOwner -and $null -eq $apiChild) {
+            throw ('API responds but Windows exposes no socket owner or ' +
+                'verified launcher child. No process terminated.')
+        }
+    }
+    if ($null -ne $apiChild) {
+        $childId = [int]$apiChild.ProcessId
+        $liveChild = Get-Process -Id $childId -ErrorAction SilentlyContinue
+        if ($liveChild) {
+            $ageDifference = [Math]::Abs((
+                $liveChild.StartTime.ToUniversalTime() -
+                ([datetime]$apiChild.CreationDate).ToUniversalTime()
+            ).TotalSeconds)
+            if ($ageDifference -gt 2) {
+                throw ('Uvicorn child PID ' + $childId +
+                    ' changed identity before shutdown. No process terminated.')
+            }
+            Write-Host ('Stopping verified Uvicorn child PID ' + $childId +
+                ' of managed launcher PID ' + $process.Id)
+            Stop-Process -Id $childId -ErrorAction Stop
+            try { Wait-Process -Id $childId -Timeout 15 -ErrorAction Stop }
+            catch {
+                if (Get-Process -Id $childId -ErrorAction SilentlyContinue) { throw }
+            }
+        }
+    }
+    # The launcher normally exits when its child exits. Only terminate the
+    # original, exact process when it still exists with the saved start time.
+    $remaining = Get-Process -Id $process.Id -ErrorAction SilentlyContinue
+    if ($remaining) {
+        if ($remaining.StartTime.ToUniversalTime().ToString('o') -ne
+            [string]$entry.start_utc) {
+            throw ('Tracked PID ' + $process.Id +
+                ' changed identity before shutdown. No other PID terminated.')
+        }
+        Write-Host ('Stopping managed PID ' + $process.Id + ' on port ' + $port)
+        Stop-Process -Id $process.Id -ErrorAction Stop
+        try { Wait-Process -Id $process.Id -Timeout 15 -ErrorAction Stop }
+        catch {
+            if (Get-Process -Id $process.Id -ErrorAction SilentlyContinue) { throw }
+        }
     }
     $role = if ($port -eq $WebPort) { 'frontend' } else { 'api' }
     if (-not (WaitPortFree $port $role)) {
