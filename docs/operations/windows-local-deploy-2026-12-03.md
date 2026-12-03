@@ -80,3 +80,19 @@ Windows PowerShell 5.1 run at SHA `38eca668`: `StopManaged` identified trusted l
 Likely race: the launcher exits on child shutdown while the script accesses its `StartTime`. Commits `4d1eaed` and `acb5d7c` use a fresh CIM process query during shutdown and treat a vanished/null process start time as absent state. The live fix remains **unverified** until the user reruns a normal `deploy.cmd`; no automatic code claims a successful restart.
 
 Recovery: `git pull --ff-only origin codex/ux-drawer-next-batch-20261119`, `.\\deploy.ps1 -VerifyApiCandidateOnly`, then `.\\deploy.cmd` (which can apply local additive migrations; no `-ForceRestart` needed). Confirm `/api/health`, frontend, log timestamps, and `deployment.json`. If a further exception occurs, capture its line and `ScriptStackTrace` without killing unrelated processes. Weekly proposal HTTP 500 is a separate unresolved issue.
+
+## Weekly planner 500: incompatible ranking-key layouts
+
+Actual traceback captured through Chrome DevTools Network -> `weekly-planning/proposals` -> Response on 2026-12-03:
+
+```text
+apps/api/app/services/shared_weekly_search.py:271
+    next_beam.sort(key=_ranking_key)
+TypeError: '<' not supported between instances of 'tuple' and 'int'
+```
+
+Root cause: `_ranking_key` previously switched between a long categorized-recipe key and a shorter uncategorized-recipe key *per plan*. In the same beam, some plans contain classified categories or proteins and others do not, so comparison can reach a selection-key tuple on one side and an integer on the other. The candidate hint key had a comparable mixed-schema problem. This is separate from the Windows deploy/process issue and does not indicate invalid family records or a PostgreSQL problem.
+
+The weekly search now determines **one key format per full eligible search space**, then uses it for candidate hints, intermediate beam ranking, and final ranking. The exact-search path also uses that fixed format. Mandatory Plan-Fit and nutritional rules remain in `_evaluate_choices`, unchanged.
+
+Regression tests: `apps/api/tests/test_shared_weekly_search.py` now tests categorized vs uncategorized candidates in exact and bounded searches, with zero scores to make the prior mixed-key comparison reproducible and multiple beam stages. Tests must be executed in the user's environment or CI; adding them does not establish that they passed. Suggested focused check (before deployment): `.\\.venv\\Scripts\\python.exe -m pytest apps/api/tests/test_shared_weekly_search.py apps/api/tests/test_shared_weekly_multi_slot_planning.py -q`. Then run `.\\deploy.cmd` normally and confirm the same weekly proposal request succeeds. Never treat a healthy `/api/health` alone as sufficient proof of planner recovery.
