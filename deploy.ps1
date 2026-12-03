@@ -382,7 +382,12 @@ function StateEntry([int]$port,$entry) {
     }
     $process = Get-Process -Id ([int]$entry.pid) -ErrorAction SilentlyContinue
     if (-not $process) { return $null }
-    if ($process.StartTime.ToUniversalTime().ToString('o') -ne [string]$entry.start_utc) {
+    # The tracked venv launcher may exit while it is being inspected.
+    # Treat a disappearing/null StartTime as a stale state entry.
+    $startedAt = $null
+    try { $startedAt = $process.StartTime } catch { return $null }
+    if ($null -eq $startedAt -or
+        $startedAt.ToUniversalTime().ToString('o') -ne [string]$entry.start_utc) {
         return $null
     }
     if ($port -eq $WebPort) {
