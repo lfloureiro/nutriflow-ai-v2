@@ -834,6 +834,7 @@ export default function WeeklyProposalPreview({
       // tracks on this mounted element instead.
       grid.style.removeProperty("grid-template-rows");
       grid.style.removeProperty("--week-compact-row");
+      if (window.matchMedia("(max-width:1439px) and (hover:none) and (pointer:coarse)").matches) return;
       if (!window.matchMedia("(min-width: 1101px) and (min-height: 560px) and (max-height: 960px)").matches) return;
       const rows = window.getComputedStyle(grid).gridTemplateRows.trim().split(/\s+/)
         .map(value => Number.parseFloat(value)).filter(Number.isFinite);

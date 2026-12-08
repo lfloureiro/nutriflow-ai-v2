@@ -1,0 +1,226 @@
+/* Touch layouts use content height, not the viewport-fitting desktop composition.
+   Keep compact mouse/keyboard desktops unchanged, including 761–1100px windows. */
+@media screen and (max-width:760px), screen and (max-width:1439px) and (hover:none) and (pointer:coarse) {
+  .side-nav { display:none; }
+  .shell-content { margin-left:0; padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .shell-content { padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px); }
+  .shell-main, .app-shell--meals .shell-main {
+    width:calc(100% - 32px); max-width:1100px; min-width:0;
+    padding-block:20px 24px;
+  }
+  .shell-topbar {
+    min-height:72px; height:auto; gap:12px; padding:12px 16px;
+    flex-wrap:wrap; align-items:center;
+    padding-top:max(12px,env(safe-area-inset-top,0px));
+  }
+  .shell-topbar > div:first-child { flex:1 1 140px; min-width:0; }
+  .shell-topbar strong { font-size:14px; }
+  .shell-topbar__label { font-size:10px; }
+  .shell-topbar .nf-topbar-actions { flex-wrap:wrap; gap:8px!important; }
+  .nf-topbar-actions select { min-height:44px; font-size:14px; }
+  .nf-topbar-actions .nf-appearance { max-width:110px; }
+  .nf-topbar-actions .nf-locale { max-width:65px; }
+  .nf-topbar-actions .shell-icon-button,
+  .nf-topbar-actions .shell-icon-button:last-child { display:inline-flex; min-width:44px; height:44px; justify-content:center; }
+  .nf-topbar-actions > .button { min-height:44px; padding:8px 12px; font-size:14px; }
+  .bottom-nav {
+    position:fixed; z-index:40; inset:auto 0 0;
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
+    padding:6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    min-height:72px; border-top:1px solid var(--border);
+    background:var(--surface); box-shadow:0 -4px 24px #0000000a;
+  }
+  .bottom-nav button {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-width:0; min-height:52px; padding:5px 2px; gap:4px;
+    border:0; border-radius:12px; background:transparent; color:var(--muted);
+    touch-action:manipulation;
+  }
+  .bottom-nav button.active { background:var(--accent-soft); color:var(--accent-strong); }
+  .bottom-nav .nf-icon { width:22px; height:22px; }
+  .bottom-nav small { font-size:11px; line-height:1.2; }
+  .button, .shell-main button, .nf-context-drawer button, .entry-screen button {
+    touch-action:manipulation;
+  }
+  .button { min-height:44px; font-size:14px; line-height:1.35; white-space:normal; }
+  .field { min-width:0; }
+  .shell-main > *, .home-base > *, .recipe-catalogue > * { min-width:0; max-width:100%; }
+  .home-base { min-width:0; grid-template-columns:minmax(0,1fr); }
+  .field > span { font-size:14px; }
+  .field input, .field select, .field textarea, .recipe-search input {
+    min-width:0; max-width:100%; min-height:44px; font-size:16px;
+  }
+  .screen-header { gap:14px; flex-wrap:wrap; margin-bottom:18px; }
+  .screen-header h1, .compact-screen-header h1 { font-size:28px; line-height:1.2; }
+  .screen-header p { font-size:14px; line-height:1.5; }
+
+  /* Reset every fixed-height desktop track together, including nested cards. */
+  .family-home.nf-home.nf-home-reference-v4 {
+    display:grid!important; height:auto!important; min-height:0!important;
+    grid-template-columns:minmax(0,1fr)!important; grid-template-rows:none!important;
+    grid-template-areas:"heading" "hero" "today" "members" "quick" "plans" "note"!important;
+    gap:16px!important; align-content:start!important;
+  }
+  .family-home.nf-home.nf-home-reference-v4 > .nf-home-heading {
+    display:flex!important; grid-area:heading; margin:0; align-items:center;
+  }
+  .family-home.nf-home.nf-home-reference-v4 > .nf-home-grid { display:contents!important; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero {
+    grid-area:hero; height:auto!important; min-height:220px!important;
+    max-height:none!important;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-copy {
+    display:flex; flex-direction:column; align-items:flex-start;
+    width:auto; max-width:70%; max-height:none; margin:0; padding:24px; gap:8px;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero h2 { font-size:25px; line-height:1.2; margin:0; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero p { font-size:14px; line-height:1.5; margin:0; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-copy > p { max-width:none; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-copy > .nf-home-hero-date,
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-copy > .nf-hero-meta { margin:0; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero .eyebrow,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-hero-date, .nf-home-reference-v4 .nf-hero-meta { font-size:12px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-art,
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-art.nf-meal-hero-photo {
+    width:32%; height:100%; right:0; left:auto; top:0; bottom:auto;
+    object-fit:cover; transform:none; opacity:.65;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-today-section {
+    grid-area:today; display:flex!important; flex-direction:column;
+    height:auto!important; min-height:0!important; padding:16px; margin:0;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slots {
+    display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    flex:none!important; gap:10px;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slot {
+    height:auto!important; min-height:190px!important; padding:12px;
+    gap:10px; overflow:hidden; justify-content:flex-start;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slot-content > strong { font-size:15px; line-height:1.35; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slot-kind { font-size:12px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slot > small, .nf-home-reference-v4 .nf-slot-status { font-size:11px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slot .nf-today-photo,
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slot .nf-today-photo-fallback {
+    height:88px!important; flex:none; width:calc(100% + 24px); margin:-12px -12px 0;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-family-nutrition-card {
+    grid-area:members; height:auto!important; min-height:0!important; max-height:none!important;
+    padding:18px!important; overflow:visible!important; gap:16px;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-head h2, .nf-home-reference-v4 .nf-panel-heading h2 { font-size:17px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-head p { font-size:12px; line-height:1.5; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-body {
+    flex:none; grid-template-columns:100px minmax(0,1fr); gap:18px; padding-block:10px;
+  }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-ring { width:100px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-ring strong { font-size:25px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-ring small,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-gauge > small,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measure > small,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measure-title span { font-size:12px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measures { gap:14px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measure-title { font-size:14px; flex-wrap:wrap; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-family-strip { flex-wrap:wrap; gap:10px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-family-chip { min-width:44px; min-height:44px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-family-chip .nf-avatar { width:36px; height:36px; flex-basis:36px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-family-strip > span { font-size:12px; white-space:normal; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-actions-v3,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3 { height:auto; min-height:0; padding:16px; gap:14px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-actions-v3 { grid-area:quick; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3 { grid-area:plans; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-actions-v3-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-actions-v3-grid > button,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3-grid > button { height:auto; min-height:88px!important; padding:12px!important; gap:8px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-actions-v3-grid > button strong,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3-grid > button strong { font-size:14px!important; line-height:1.35; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3-grid > button span,
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3-heading small { font-size:12px; }
+  .family-home.nf-home.nf-home-reference-v4 > .nf-home-note { grid-area:note; font-size:12px; line-height:1.5; }
+
+  .shopping-screen .nf-shopping-workspace,
+  .pantry-screen .nf-pantry-columns, .people-screen .nf-family-main-grid { grid-template-columns:minmax(0,1fr)!important; }
+  .shopping-screen .nf-shopping-overview, .pantry-screen .nf-pantry-summary { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+  .people-screen .nf-family-member-section .member-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .people-screen .nf-family-member-section .person-row { min-height:112px!important; padding:14px!important; }
+  .nf-recipe-editorial-row { grid-template-columns:minmax(0,1fr)!important; }
+  .home-base .recipe-catalogue .nf-recipe-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:14px!important; }
+  .home-base .recipe-catalogue .nf-recipe-grid .nf-recipe-card { height:auto; min-width:0; padding:12px; }
+  .home-base .recipe-catalogue .nf-recipe-grid .nf-recipe-card > * { min-width:0; max-width:100%; }
+  .home-base .recipe-catalogue .nf-recipe-grid .nf-recipe-card .nf-recipe-art { height:110px!important; }
+  .home-base .recipe-catalogue .nf-recipe-grid .nf-recipe-card .ingredient-row__main strong { font-size:15px; line-height:1.4; }
+  .home-base .recipe-catalogue .nf-recipe-grid .nf-recipe-card .ingredient-row__main small { font-size:12px; line-height:1.5; }
+  .home-base .recipe-catalogue .nf-recipe-grid .nf-recipe-card .ingredient-row__end { width:100%; font-size:12px; }
+  .home-base .recipe-catalogue .nf-recipe-card .recipe-nutrition-state,
+  .home-base .recipe-catalogue .nf-recipe-card .ingredient-inactive { max-width:100%; white-space:normal; overflow-wrap:anywhere; font-size:12px; }
+  .nf-house-nav { flex-wrap:wrap; gap:8px; min-width:0; max-width:100%; }
+  .nf-house-nav > button, .nf-house-tools > summary { min-height:44px; font-size:14px; }
+  .nf-family-comparison-table-wrap { overflow-x:auto; max-width:100%; }
+  .people-screen .people-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .nf-week-map-final .nf-week-day-picker {
+    display:grid; grid-template-columns:repeat(7,minmax(44px,1fr)); gap:6px; min-width:0;
+    max-width:100%; overflow-x:auto;
+  }
+  .nf-week-map-final .nf-week-day-picker button { min-width:0; min-height:64px; padding:8px 3px; }
+  .nf-week-map-final .nf-week-day-picker button span { font-size:12px; }
+  .nf-week-map-final .nf-week-day-picker button b { font-size:14px; }
+  .nf-week-map-final .weekly-calendar-scroll .weekly-day-grid {
+    display:block; min-width:0; grid-template-rows:none!important;
+  }
+  .nf-week-map-final .weekly-calendar-scroll .nf-week-row-labels { display:none; }
+  .nf-week-map-final .weekly-calendar-scroll .weekly-grid-day { display:none; }
+  .nf-week-map-final .weekly-calendar-scroll .weekly-grid-day.is-mobile-day {
+    display:block; border:0;
+  }
+  .nf-week-map-final .weekly-grid-day__date-button { display:none; }
+  .nf-week-map-final .weekly-calendar-scroll .weekly-grid-day__meals {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+  }
+  .nf-week-map-final .weekly-calendar-scroll .weekly-grid-meal { min-height:152px; height:auto; padding:14px; }
+  .nf-week-map-final .weekly-calendar-scroll .weekly-grid-meal > strong { font-size:15px; line-height:1.4; }
+  .nf-week-map-final .weekly-grid-meal__label small { display:inline; font-size:12px; }
+  .nf-week-map-final .weekly-meal-state-label { font-size:12px; }
+  .app-shell--meals .nf-next-meal-hero { height:auto; min-height:180px; }
+  .app-shell--meals .nf-next-meal-hero h2 { font-size:23px; }
+  .app-shell--meals .nf-next-meal-hero p { font-size:14px; }
+  .app-shell--meals .nf-next-meal-hero__actions .button { min-height:44px; font-size:14px; }
+  .nf-context-drawer { width:min(720px,100%); }
+  .nf-context-drawer__head { padding-top:max(18px,env(safe-area-inset-top,0px)); }
+  .nf-context-drawer__body { padding:18px; -webkit-overflow-scrolling:touch; }
+  .nf-context-drawer__foot { padding-bottom:max(18px,env(safe-area-inset-bottom,0px)); }
+  .entry-screen { min-height:100dvh; padding:24px 16px; }
+  .entry-card { width:100%; max-width:560px; min-width:0; padding:24px; }
+}
+
+@media screen and (max-width:360px) {
+  .home-base .recipe-catalogue .nf-recipe-grid { grid-template-columns:minmax(0,1fr)!important; }
+}
+
+@media screen and (min-width:600px) and (max-width:999px) and (hover:none) and (pointer:coarse) {
+  .family-home.nf-home.nf-home-reference-v4 .nf-day-slots { grid-template-columns:repeat(4,minmax(0,1fr))!important; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-actions-v3-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+
+@media screen and (min-width:1000px) and (max-width:1439px) and (hover:none) and (pointer:coarse) {
+  .family-home.nf-home.nf-home-reference-v4 {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    grid-template-areas:"heading heading" "hero hero" "today members" "quick plans" "note note"!important;
+  }
+}
+
+@media screen and (max-width:600px) {
+  .shell-topbar > div:first-child { flex-basis:100%; }
+  .shell-topbar .nf-topbar-actions { width:100%; justify-content:space-between; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-copy { max-width:100%; padding:20px; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-art,
+  .family-home.nf-home.nf-home-reference-v4 .nf-meal-hero-art.nf-meal-hero-photo { opacity:.15; width:45%; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3-grid { grid-template-columns:minmax(0,1fr); }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-weeks-v3-grid > button { min-height:72px; }
+  .nf-week-map-final .nf-week-day-picker { gap:3px; }
+  .nf-week-map-final .nf-week-day-picker button b { font-size:11px; }
+  .nf-week-map-final .weekly-calendar-scroll .weekly-grid-day__meals { grid-template-columns:minmax(0,1fr); }
+  .form-grid.two, .nf-catalogue-context { grid-template-columns:minmax(0,1fr); }
+  .nf-context-drawer, .nf-context-drawer--wide { width:100%; }
+  .nf-context-drawer__foot > .button { flex:1 1 100%; }
+}

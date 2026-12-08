@@ -2,7 +2,7 @@
    On Windows Chrome zoom/display scaling this is the desktop composition
    shown in the approved screenshots. All CSS variables have valid fallbacks.
    Never change the accepted weekly calendar geometry here. */
-@media (min-width:761px) and (max-width:1100px) {
+@media (min-width:761px) and (hover:hover) and (pointer:fine) and (max-width:1100px) {
   /* Home: real navigation tiles, not native grey buttons. */
   .nf-home .nf-home-shortcuts .nf-home-shortcut-grid {
     display:grid!important;
@@ -212,7 +212,7 @@
   .people-screen .nf-family-goal-facts strong {font-size:16px!important}
   .people-screen .nf-family-goal-facts span {font-size:10px!important}
 }
-@media (min-width:761px) and (max-width:900px) {
+@media (min-width:761px) and (hover:hover) and (pointer:fine) and (max-width:900px) {
   .shopping-screen .nf-shopping-workspace {grid-template-columns:1fr!important}
   .people-screen .nf-family-main-grid {grid-template-columns:1fr!important}
 }
@@ -221,7 +221,7 @@
    Previously a 1101px-specific legacy rule applied a TWO-column grid to
    the outer shortcut panel, shrinking the inner four-button grid into half
    the panel. Never size a child before asserting its parent layout. */
-@media (min-width:761px) {
+@media (min-width:761px) and (hover:hover) and (pointer:fine) {
   .family-home.nf-home .nf-home-shortcuts {
     display:flex!important;
     flex-direction:column!important;

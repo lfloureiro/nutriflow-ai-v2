@@ -27,8 +27,9 @@ describe("Casa à Mesa shared visual shell", () => {
     expect(densityImport).toBeGreaterThan(screensImport);
     const compactImport = main.indexOf('import "./compact-desktop-reference.css";');
     expect(compactImport).toBeGreaterThan(densityImport);
-    expect(main.trimEnd().endsWith('import "./compact-desktop-reference.css";')).toBe(true);
-    expect(compactReference).toContain("@media (min-width:761px) and (max-width:1100px)");
+    const touchImport = main.indexOf('import "./touch-layout.css";');
+    expect(touchImport).toBeGreaterThan(compactImport);
+    expect(compactReference).toContain("(hover:hover) and (pointer:fine)");
     expect(compactReference).not.toContain(".side-nav");
     expect(viewportDensity).toContain("width: 224px");
     expect(viewportDensity).toContain("min-height:40px");
