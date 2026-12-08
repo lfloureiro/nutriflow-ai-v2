@@ -1,0 +1,28 @@
+{
+  "verified_on": "2026-12-08",
+  "server": "ai-agents / 192.168.1.210",
+  "url": "https://nutriflow.lptd.casa",
+  "application_name": "NutriFlow AI",
+  "frontend_version": "2.1.23",
+  "production_code_sha": "3c4af203f20927b83cc31f55b66143f03f7d1f80",
+  "promotion_run": "https://github.com/lfloureiro/nutriflow-ai-v2/actions/runs/48165010352",
+  "promotion_result": "success",
+  "api_tests_passed": 470,
+  "frontend_tests_passed": 275,
+  "e2e_separate_workflow": {"passed": 51, "failed": 2, "reason": "visual card height approximately 374px exceeds 370px assertion"},
+  "verified": [
+    "PostgreSQL dump checksum matches source",
+    "main entity counts match source",
+    "production API authenticated health",
+    "frontend HTML and assets references",
+    "existing family dashboard API through host Nginx",
+    "anonymous API blocked with HTTP 401",
+    "v1 service and installation retired to backup",
+    "dedicated self-hosted runner online"
+  ],
+  "external_access": "Existing Cloudflare Access login preserved; authenticated Internet browser session not verified",
+  "v1_backup": "/var/backups/nutriflowai/v1-before-v2-20261208",
+  "next_promotion": "deploy.cmd -PromoteToProd",
+  "main_merged": false,
+  "secrets_in_git": false
+}
