@@ -10,8 +10,8 @@ a verificacao. API/migracoes usam PostgreSQL descartavel de CI; o frontend usa o
 O job de publicacao recebe o SHA exato aprovado, num runner dedicado, e invoca uma copia
 root-owned do script de promocao. Um push normal nao publica automaticamente.
 
-O workflow novo so aparece na lista geral de Actions depois de existir na branch default;
-enquanto estiver na branch de trabalho pode ser executado por GitHub CLI/API com `--ref`.
+O workflow novo pode nao aparecer no seletor manual enquanto nao existir na branch
+default. A promocao por tag `production-*` ja foi executada e verificada nesta branch.
 Nao se faz merge para main como efeito lateral de publicar.
 
 Alternativa disponivel sem alterar main: executar `deploy.cmd -PromoteToProd` (ou
@@ -39,15 +39,50 @@ As chaves de fornecedores sao transferidas em privado, nao por Git nem nos logs.
 
 Antes de trocar o proxy, guardar configuracao Nginx, unidade systemd, codigo, publicacao
 estatica e backup consistente SQLite da v1. A v1 sai do servico depois dos smokes da v2;
-o backup nao e apagado. Para regressar a v1, repor a configuracao Nginx guardada, iniciar
-`nutriflow-backend` e validar `nginx -t` antes do reload.
+o backup nao e apagado. Para regressar a v1, repor a instalacao e publicacao estatica
+guardadas nos caminhos originais, reinstalar a unidade systemd guardada, executar
+`systemctl daemon-reload`, iniciar `nutriflow-backend`, repor Nginx e validar
+`nginx -t` antes do reload. Esta operacao e manual e nao se aplica sobre dados v2.
 
 A promocao v2 faz build antes de interromper servicos, backup DB, pausa escritas,
 migra e verifica a API. Em falha tenta repor imagens da release anterior, mas nao faz
 restore automatico da DB: migracoes podem exigir intervencao especifica. Backups e
 compatibilidade de esquema sao obrigatorios para um rollback de dados.
 
-## Estado desta preparacao
+## Instalacao verificada em 8 de dezembro de 2026
 
-Consultar o registo de instalacao desta sessao antes de considerar instalado ou publicado.
-Estes ficheiros descrevem o mecanismo; a sua presenca, por si so, nao comprova um deploy.
+- URL conservado da v1: `https://nutriflow.lptd.casa`.
+- O Nginx tambem aceita `nutriflowai.lptd.casa`, mas esse alias nao tinha registo DNS
+  na verificacao. Nao foi alterado o DNS nem o Cloudflare Access existente.
+- Codigo de producao: `3c4af203f20927b83cc31f55b66143f03f7d1f80`, frontend v2.1.23.
+- Runner: `ai-agents-nutriflowai`, utilizador sem privilegios `nutriflowci`; sudo
+  limitado ao entrypoint root-owned de promocao. Runner v2.338.2 descarregado com
+  digest SHA-256 verificado; atualizar explicitamente antes do limite de suporte.
+- GitHub Actions estavam desativadas no repositorio e foram reativadas para cumprir
+  a promocao. Nao e necessario alterar main.
+- Primeira tentativa de pipeline falhou no quoting do healthcheck PostgreSQL;
+  corrigido sem alterar dados. A segunda promocao passou integralmente:
+  https://github.com/lfloureiro/nutriflow-ai-v2/actions/runs/48165010352
+- Verificacao em PostgreSQL isolado: 470 testes API passaram. Frontend: 275 testes,
+  TypeScript e build passaram. O deploy foi executado pelo runner no servidor e
+  guardou backup antes da migracao. Nao ha restore da base local em deploys futuros.
+- E2E completo, workflow separado: 51 passaram e 2 falharam em verificacoes visuais
+  de altura (cerca de 374px vs limite 370px). Nao e falha de creditos nem foi relaxada
+  a assercao. O gate de promocao atual cobre API, frontend, build e smoke de producao;
+  nao deve ser descrito como aprovacao integral de todos os E2E.
+- Dump local/restaurado com SHA-256 coincidente. Contagens principais verificadas:
+  2 familias, 8 pessoas, 70 receitas, 106 refeicoes. Nenhum seed de desenvolvimento
+  foi executado em producao. Imagens estaticas estao no build; nao existiam imagens
+  adicionais no diretorio runtime local configurado.
+- API e frontend de producao responderam com autenticacao; acesso anonimo a API
+  devolve 401. O acesso Internet continua sujeito ao login Cloudflare Access. Sem
+  essa sessao, a verificacao HTTPS externa termina na pagina de login existente,
+  pelo que nao e prova de navegacao autenticada integral pelo exterior.
+- V1 parada, desativada e retirada dos caminhos ativos. Instalacao, ficheiros web e
+  unidade systemd foram movidos para `/var/backups/nutriflowai/v1-before-v2-20261208/`.
+- Credenciais e IDs para abrir familias: ficheiro local privado
+  `backups/prod-bootstrap/acesso-producao.txt`. Nao comitar nem copiar para logs.
+
+A autenticacao inicial do browser pode exigir Cloudflare Access e depois o acesso
+HTTP do NutriFlow. Em `Abrir existente`, introduzir o ID indicado no ficheiro privado;
+o browser memoriza a selecao. Nao criar outra familia para recuperar os dados copiados.
