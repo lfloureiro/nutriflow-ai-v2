@@ -58,10 +58,10 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
-export default function App() {
+export default function App({accountFamilyId, onChooseFamily, onLogout}: {accountFamilyId?: string; onChooseFamily?: () => void; onLogout?: () => void} = {}) {
   const { locale, setLocale, t } = useI18n();
   const { appearance, setAppearance } = useTheme();
-  const initialId = useMemo(initialFamilyId, []);
+  const initialId = useMemo(() => accountFamilyId ?? initialFamilyId(), [accountFamilyId]);
 
   const [activeFamilyId, setActiveFamilyId] = useState(initialId);
   const [dashboard, setDashboard] = useState<FamilyDashboard | null>(null);
@@ -143,6 +143,7 @@ export default function App() {
 
   function changeFamily() {
     if(!navigate({view:"home",mode:"today",date:undefined,person:undefined,house:"recipes"}))return;
+    if(onChooseFamily){onChooseFamily();return;}
     window.localStorage.removeItem(FAMILY_STORAGE_KEY);setDashboard(null);setDashboardError(null);setActiveFamilyId("");setShowPersonSetup(false);
   }
 
@@ -216,6 +217,7 @@ export default function App() {
             <strong>{familyName}</strong>
           </div>
           <div className="nf-topbar-actions">
+            {onLogout && <button className="button ghost" type="button" onClick={onLogout}>Sair</button>}
             <select className="nf-appearance" aria-label={t("nav.appearance")} value={appearance} onChange={event=>setAppearance(event.target.value as Appearance)}>
               <option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option><option value="system">{t("theme.system")}</option>
             </select>

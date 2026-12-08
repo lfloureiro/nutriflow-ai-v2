@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import App from "./App";
+import AccountAccess from "./AccountAccess";
 import { I18nProvider } from "./i18n";
 import "./design-tokens.css";
 import "./styles.css";
@@ -36,7 +36,7 @@ createRoot(root).render(
   <StrictMode>
     <ThemeProvider>
       <I18nProvider>
-        <App />
+        <AccountAccess />
       </I18nProvider>
     </ThemeProvider>
   </StrictMode>,

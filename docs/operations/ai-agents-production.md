@@ -27,8 +27,11 @@ do mesmo SHA. Sem esse parametro, o deploy local nunca publica em producao.
 - API: rede Docker, `APP_ENV=production`, sem debug nem seeds automaticos.
 - Imagens de receitas: `/var/lib/nutriflowai/recipe-images`.
 - Web: `127.0.0.1:18080`; proxy HTTPS existente conserva o endereco da v1.
-- Autenticacao HTTP na Web e API, pois a v2 nao implementa login de utilizador.
-  O ficheiro `/etc/nutriflowai/htpasswd` e privado e nao entra no Git.
+- Contas da aplicacao, com palavras-passe scrypt e sessoes revogaveis de sete dias.
+  Cookie HttpOnly, SameSite=Strict, Secure em producao. Cada conta so acede as suas
+  familias; os endpoints de pessoas e recomendacoes tambem verificam pertença.
+  O Cloudflare Access existente mantem-se. O antigo Basic Auth e substituido pelo
+  formulario da aplicacao, evitando dois logins NutriFlow independentes.
 - Backups antes de migrar: `/var/backups/nutriflowai/`.
 
 ## Copia inicial e recuperacao
@@ -83,6 +86,23 @@ compatibilidade de esquema sao obrigatorios para um rollback de dados.
 - Credenciais e IDs para abrir familias: ficheiro local privado
   `backups/prod-bootstrap/acesso-producao.txt`. Nao comitar nem copiar para logs.
 
-A autenticacao inicial do browser pode exigir Cloudflare Access e depois o acesso
-HTTP do NutriFlow. Em `Abrir existente`, introduzir o ID indicado no ficheiro privado;
-o browser memoriza a selecao. Nao criar outra familia para recuperar os dados copiados.
+## Contas e familias (atualizacao posterior a instalacao inicial)
+
+Criar conta e familia e uma transacao unica. Uma familia abre automaticamente; varias
+familias podem ser escolhidas no seletor. Criar outra familia com sessao iniciada
+associa-a a essa mesma conta. Nao existe listagem global nem adesao por UUID publico.
+O administrador associa familias preexistentes com `python -m app.manage_account
+UTILIZADOR FAMILY_UUID`, fornecendo a palavra-passe por stdin. A operacao e idempotente
+e nao altera uma palavra-passe existente nem os dados da familia. A conta de testes
+do proprietario e associada a familia existente, sem duplicar pessoas ou planos.
+
+A migracao e apenas aditiva. O entrypoint root-owned de promocao precisa de ser
+atualizado nesta transicao: o smoke anonimo passa a `/api/auth/me` (401), pois
+`/api/health` e publico. Copias do entrypoint sao guardadas antes da substituicao.
+Login/registo limitados no Nginx; alteracoes com origem cross-site rejeitadas.
+Autenticacao sempre ativa em producao. Para testar o mesmo fluxo localmente, usar
+`NUTRIFLOW_AUTH_ENABLED=true` numa base com migracoes aplicadas e contas associadas.
+Os ambientes de testes e desenvolvimento conservam compatibilidade sem essa flag.
+
+Convites, recuperacao e alteracao de palavra-passe sao trabalho futuro; nao se
+deve apresentar esta primeira gestao de contas como um sistema completo de convites.

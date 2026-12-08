@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     app_name: str = "NutriFlow AI"
     app_env: str = "development"
     app_debug: bool = True
+    nutriflow_auth_enabled: bool = False
     # Development-only: apply Alembic + additive catalogue patches when API starts.
     # Never runs in test or production, even when explicitly enabled.
     nutriflow_auto_update_local_db: bool = True

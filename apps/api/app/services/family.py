@@ -31,7 +31,7 @@ def _validate_discovery_configuration(
         )
 
 
-def create_family(db: Session, data: FamilyCreate) -> Family:
+def create_family(db: Session, data: FamilyCreate, *, commit: bool = True) -> Family:
     _validate_discovery_configuration(
         sources=list(data.meal_discovery_sources),
         delivery_address=data.delivery_address,
@@ -39,7 +39,10 @@ def create_family(db: Session, data: FamilyCreate) -> Family:
     )
     family = Family(**data.model_dump())
     db.add(family)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     db.refresh(family)
     return family
 

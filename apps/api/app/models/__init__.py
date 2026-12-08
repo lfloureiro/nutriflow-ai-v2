@@ -1,3 +1,4 @@
+from app.models.account import Account, AccountSession, FamilyMembership
 from app.models.anthropometric_measurement import AnthropometricMeasurement
 from app.models.daily_health_state import DailyHealthState
 from app.models.daily_nutrition_state import DailyNutritionState, DailyNutritionStateComponent
@@ -52,11 +53,14 @@ from app.models.schedule_entry import ScheduleEntry
 from app.models.shopping_list import ShoppingList, ShoppingListItem
 
 __all__ = [
+    "Account",
+    "AccountSession",
     "AnthropometricMeasurement",
     "DailyHealthState",
     "DailyNutritionState",
     "DailyNutritionStateComponent",
     "Family",
+    "FamilyMembership",
     "FamilyRecipeVariant",
     "FamilyWeekSetup",
     "FodmapReference",

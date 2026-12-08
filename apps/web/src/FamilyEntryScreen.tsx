@@ -95,11 +95,15 @@ export default function FamilyEntryScreen({
   externalError,
   onOpenExisting,
   onCreated,
+  accountMode = false,
+  onCancel,
 }: {
   initialFamilyId: string;
   externalError: string | null;
   onOpenExisting: (familyId: string) => void;
   onCreated: (family: Family) => void;
+  accountMode?: boolean;
+  onCancel?: () => void;
 }) {
   const { locale, setLocale } = useI18n();
   const { appearance, setAppearance } = useTheme();
@@ -169,14 +173,14 @@ export default function FamilyEntryScreen({
     <main className="entry-screen">
       <div className="entry-card family-entry-card">
         <Brand/>
-        <div className="segmented-control family-entry-mode">
+        {accountMode ? <button className="button ghost" type="button" onClick={onCancel}>← As minhas famílias</button> : <div className="segmented-control family-entry-mode">
           <button className={mode === "create" ? "active" : ""} onClick={() => setMode("create")} type="button">
             {copy.create}
           </button>
           <button className={mode === "open" ? "active" : ""} onClick={() => setMode("open")} type="button">
             {copy.open}
           </button>
-        </div>
+        </div>}
         {error || externalError ? (
           <div className="error-banner" role="alert">
             <strong>{copy.error}</strong><span>{error ?? externalError}</span>

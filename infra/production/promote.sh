@@ -46,7 +46,7 @@ dc run --rm --no-deps api python -m alembic upgrade head
 dc up -d --wait api web
 dc exec -T api python -c "import json,urllib.request; p=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health')); assert p['status']=='ok' and p['environment']=='production'"
 curl --fail --silent --show-error http://127.0.0.1:18080/_health >/dev/null
-test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/api/health)" = 401
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/api/auth/me)" = 401
 printf '%s\n' "$sha" > "$base/deployed-sha.tmp"
 mv "$base/deployed-sha.tmp" "$base/deployed-sha"
 ln -sfn "$release" "$base/current"
