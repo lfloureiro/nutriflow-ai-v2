@@ -121,6 +121,7 @@
   .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measure-title span { font-size:12px; }
   .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measures { gap:14px; }
   .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measure-title { font-size:14px; flex-wrap:wrap; }
+  .family-home.nf-home.nf-home-reference-v4 .nf-home-progress-measure-title span { white-space:normal; overflow-wrap:anywhere; }
   .family-home.nf-home.nf-home-reference-v4 .nf-home-family-strip { flex-wrap:wrap; gap:10px; }
   .family-home.nf-home.nf-home-reference-v4 .nf-home-family-chip { min-width:44px; min-height:44px; }
   .family-home.nf-home.nf-home-reference-v4 .nf-home-family-chip .nf-avatar { width:36px; height:36px; flex-basis:36px; }

@@ -13,7 +13,7 @@ test.beforeAll(async ({request}) => {
 });
 
 const sizes = [
-  {width:390,height:844}, {width:768,height:1024}, {width:820,height:1180},
+  {width:320,height:640}, {width:390,height:844}, {width:768,height:1024}, {width:820,height:1180},
   {width:1024,height:768}, {width:1180,height:820}, {width:1366,height:1024},
 ];
 
