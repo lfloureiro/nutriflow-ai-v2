@@ -16,7 +16,9 @@ param(
     [switch]$VerifyFrontendOnly,
     [switch]$VerifyNetstatOnly,
     [switch]$VerifyApiCandidateOnly,
-    [switch]$Diagnose
+    [switch]$Diagnose,
+    [Alias('PromoverParaProd')]
+    [switch]$PromoteToProd
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -1032,3 +1034,21 @@ $state.revision = $after
 Save $state
 Write-Host ('Deployment successful: ' + $after)
 Write-Host ('Open http://127.0.0.1:' + $WebPort + '/')
+if ($PromoteToProd) {
+    Push-Location $root
+    try {
+        $productionDirty = @(git status --porcelain --untracked-files=no)
+        if ($LASTEXITCODE -ne 0 -or $productionDirty.Count -gt 0) {
+            throw 'Commit the application changes before promoting. No production tag was pushed.'
+        }
+        $productionBranch = (git branch --show-current).Trim()
+        if (-not $productionBranch) { throw 'Promote from a named branch, not detached HEAD.' }
+        $productionSha = (git rev-parse HEAD).Trim()
+        $productionTag = 'production-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss') + '-' + $productionSha.Substring(0,12)
+        Run 'git' @('push','origin',('HEAD:refs/heads/' + $productionBranch)) $root
+        Run 'git' @('tag','-a',$productionTag,'-m',('Promover para prod: ' + $productionSha)) $root
+        Run 'git' @('push','origin',('refs/tags/' + $productionTag)) $root
+        Write-Host ('Production promotion requested: ' + $productionTag)
+        Write-Host 'GitHub will run API/Web checks before the ai-agents production runner deploys this exact SHA.'
+    } finally { Pop-Location }
+}
