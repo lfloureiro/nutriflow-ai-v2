@@ -119,3 +119,24 @@ de recuperação histórico, não uma réplica atualizada.
 
 Detalhe técnico: [auditoria e política de CI/CD](security-ci.md),
 [operação em produção](ai-agents-production.md) e [política pública](../../SECURITY.md).
+
+## 7. Promoção concluída em 9 de dezembro de 2026
+
+- [Workflow de promoção 48410831429](https://github.com/lfloureiro/nutriflow-ai-v2/actions/runs/48410831429): sucesso, incluindo validação funcional, Security gate, ensaio de migração e deploy.
+- Tag: `production-20261209-security-e407a7a2`.
+- SHA efetivamente publicado: `e407a7a29e67c0528042b959b694b6288bb1abe5`.
+- PostgreSQL 18.7 Alpine está ativo no novo volume `nutriflowai_database_alpine`;
+  o antigo `nutriflowai_database` e o dump privado anterior à troca foram conservados.
+- O restauro foi validado pela comparação de conteúdo das tabelas e estados das
+  sequências antes de ativar a nova base. Migrações e health checks passaram.
+- Verificação após publicação: aplicação e API disponíveis no origin, login da conta
+  existente, abertura da família associada, isolamento face a outra família, cookies,
+  logout/revogação e headers de segurança aprovados. API e DB saudáveis.
+- Contagens antes/depois iguais: 3 famílias, 8 pessoas, 70 receitas e 106 refeições.
+  Os smokes não alteraram receitas, restrições, planos ou compras; o teste de login
+  criou e revogou apenas a sua sessão.
+- A aplicação está em [nutriflow.lptd.casa](https://nutriflow.lptd.casa).
+  Não foi feito merge para main como efeito da promoção.
+
+Este registo documental foi acrescentado após o deploy; não altera o código da
+release publicada. As pendências SEC-01 a SEC-18 mantêm-se abertas.

@@ -81,9 +81,13 @@ migrações, `alembic check` e a suite completa da API na nova imagem musl com a
 base. A imagem de testes é uma etapa separada; pip e dependências de testes não
 fazem parte da imagem de produção.
 
-O entrypoint instalado no servidor tem de ser atualizado para esta versão antes
-da primeira promoção destas imagens. Essa atualização é independente de publicar
-a aplicação; os containers e dados em execução só mudam numa promoção explícita.
+O entrypoint root-owned foi atualizado antes da primeira promoção destas imagens,
+com cópia privada da versão anterior. A promoção explícita de 9 de dezembro foi
+concluída com sucesso na execução `48410831429`, publicando
+`e407a7a29e67c0528042b959b694b6288bb1abe5`. O novo volume está ativo e o antigo
+permanece preservado. Login, isolamento, headers e contagens foram verificados.
+Ver [estado consolidado e backlog](security-status-and-backlog.md) para o registo
+da entrega e os critérios de conclusão das 18 tarefas de reforço.
 
 Relatórios/SBOM ficam nos artifacts de Security CI por 7 dias. Os ficheiros locais
 em `artifacts/security-20261209/` e `security-reports/` são ignorados pelo Git.
@@ -97,8 +101,9 @@ bloqueia qualquer aviso; CodeQL bloqueia CVSS >=7; Trivy bloqueia high/critical,
 incluindo vulnerabilidades sem correção disponível. Não há exceções automáticas.
 
 O scan semanal e Dependabot só ficam agendados depois de integrar os ficheiros na
-branch default. A promoção usa o workflow reutilizável e só instala o SHA verificado;
-esta revisão não cria uma tag de produção e não altera o servidor em funcionamento.
+branch default. A promoção usa o workflow reutilizável e só instala o SHA verificado.
+A tag explícita `production-20261209-security-e407a7a2` publicou esta revisão;
+não foi feito merge para main como efeito da publicação.
 Imagens são construídas em runners isolados, sem os ficheiros privados de produção.
 São imagens candidatas da revisão, não uma leitura dos containers em execução.
 O servidor ainda reconstrói as imagens no deploy e as dependências Python usam

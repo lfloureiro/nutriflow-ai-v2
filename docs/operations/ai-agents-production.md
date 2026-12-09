@@ -23,7 +23,8 @@ do mesmo SHA. Sem esse parametro, o deploy local nunca publica em producao.
 
 - Repositorio: `/opt/nutriflowai/repository`; releases imutaveis por SHA em `releases/`.
 - Configuracao privada: `/etc/nutriflowai/compose.env` e `application.env` (0600).
-- Base: volume Docker `nutriflowai_database` (PostgreSQL 18.4), sem porta publica.
+- Base atual: volume Docker `nutriflowai_database_alpine` (PostgreSQL 18.7), sem
+  porta publica. Volume original `nutriflowai_database` preservado como recuperacao.
 - API: rede Docker, `APP_ENV=production`, sem debug nem seeds automaticos.
 - Imagens de receitas: `/var/lib/nutriflowai/recipe-images`.
 - Web: `127.0.0.1:18080`; proxy HTTPS existente conserva o endereco da v1.
@@ -66,6 +67,13 @@ O Security gate exige tambem um ensaio desta transicao em CI com dados ficticios
 e a suite API completa no novo runtime. Ver detalhes e limites em
 [Seguranca do CI/CD](security-ci.md). Atualizar a copia root-owned de `promote.sh`
 antes da primeira promocao. A instalacao do script nao publica uma nova versao.
+
+Promocao concluida em 9 de dezembro: tag `production-20261209-security-e407a7a2`,
+SHA `e407a7a29e67c0528042b959b694b6288bb1abe5`,
+[execucao 48410831429](https://github.com/lfloureiro/nutriflow-ai-v2/actions/runs/48410831429).
+Gate e deploy aprovados. Login, familia associada, isolamento, headers e saude dos
+servicos verificados; contagens mantidas (3 familias, 8 pessoas, 70 receitas,
+106 refeicoes). Ver [estado de seguranca e backlog](security-status-and-backlog.md).
 
 ## Instalacao verificada em 8 de dezembro de 2026
 
