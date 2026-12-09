@@ -12,6 +12,7 @@
 .cache
 .nutriflow-local
 artifacts
+security-reports
 backups
 output
 tmp

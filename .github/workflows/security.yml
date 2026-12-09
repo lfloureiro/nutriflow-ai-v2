@@ -1,0 +1,230 @@
+name: Security CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 5 * * 2'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Dependency vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - name: Audit locked npm runtime and build dependencies
+        working-directory: apps/web
+        run: |
+          mkdir -p ../../security-reports
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=high --json > ../../security-reports/npm-audit.json
+      - name: Validate the security policy gate
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s security/tests -v
+      - name: Audit Python application dependencies (all published advisories)
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install -r security/tools-requirements.txt
+          python -m pip_audit ./apps/api --progress-spinner off --format json --output security-reports/pip-audit.json
+      - name: Keep dependency reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dependency-audit-${{ github.run_id }}
+          path: security-reports/
+          retention-days: 7
+
+  dependency-review:
+    name: Review new dependencies
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime,development,unknown
+          comment-summary-in-pr: never
+
+  secrets:
+    name: Secret history scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install checksum-verified Gitleaks CLI and scan all history, redacting values
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --log-opts=--all --redact --no-banner --exit-code 1
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          output: security-reports/codeql
+          category: /language:${{ matrix.language }}
+      - name: Block high and critical CodeQL findings
+        run: python security/check_codeql.py security-reports/codeql
+
+  infrastructure:
+    name: Docker configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra/production
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          format: json
+          output: trivy-config.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: infrastructure-audit-${{ github.run_id }}
+          path: trivy-config.json
+          retention-days: 7
+
+  images:
+    name: Container CVEs (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, web, db]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - name: Build or pull the production image on an isolated hosted runner
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          if [[ "$COMPONENT" == db ]]; then
+            image=$(python -c "import re; print(re.search(r'image: (postgres:[^\\s]+)', open('infra/production/compose.yml').read()).group(1))")
+            docker pull "$image"
+            docker tag "$image" nutriflow-security:db
+          else
+            docker build --pull -f "infra/production/Dockerfile.$COMPONENT" -t "nutriflow-security:$COMPONENT" .
+          fi
+      - name: Report all severities, including unfixed CVEs
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: nutriflow-security:${{ matrix.component }}
+          scanners: vuln
+          format: json
+          output: trivy-image.json
+          exit-code: '0'
+      - name: Block high and critical CVEs
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: nutriflow-security:${{ matrix.component }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
+          skip-setup-trivy: true
+      - name: Produce an SBOM for this image
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: nutriflow-security:${{ matrix.component }}
+          scanners: vuln
+          format: cyclonedx
+          output: sbom.cdx.json
+          exit-code: '0'
+          skip-setup-trivy: true
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: container-audit-${{ matrix.component }}-${{ github.run_id }}
+          path: |
+            trivy-image.json
+            sbom.cdx.json
+          retention-days: 7
+
+  security-gate:
+    name: Security gate
+    if: ${{ always() }}
+    needs: [dependencies, dependency-review, secrets, codeql, infrastructure, images]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require completed security scans
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import json, os
+          results = json.loads(os.environ['RESULTS'])
+          bad = [name for name, result in results.items()
+                 if result['result'] != 'success'
+                 and not (name == 'dependency-review' and result['result'] == 'skipped'
+                          and os.environ['EVENT'] != 'pull_request')]
+          if bad:
+              raise SystemExit('Security scans failed or did not complete: ' + ', '.join(bad))
+          print('All required security scans completed successfully.')
+          PY

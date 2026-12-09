@@ -128,3 +128,36 @@ def test_production_always_requires_accounts_and_secure_cookies(client, monkeypa
     response = register(client)
     assert response.status_code == 201
     assert "Secure" in response.headers["set-cookie"]
+
+
+def test_anonymous_account_cannot_create_or_modify_family(client, db_session):
+    response = client.post("/api/families", json={"name": "Unauthorized"})
+    assert response.status_code == 401
+    assert db_session.scalar(select(func.count()).select_from(Family)) == 0
+
+
+def test_forged_session_cookie_is_rejected(client):
+    register(client)
+    client.cookies.clear()
+    client.cookies.set("nutriflow_session", "forged-session-token")
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_second_account_cannot_claim_first_accounts_family(client):
+    family = register(client, "first").json()["families"][0]
+    assert client.post("/api/auth/logout").status_code == 204
+    second = register(client, "second").json()
+    assert second["families"] != [family]
+    assert client.get(f"/api/families/{family['id']}").status_code == 404
+    assert client.patch(f"/api/families/{family['id']}", json={"name": "Taken"}).status_code == 404
+    assert "password" not in client.get("/api/auth/me").text
+
+
+def test_cross_origin_login_is_rejected(client):
+    register(client)
+    response = client.post(
+        "/api/auth/login",
+        headers={"Origin": "https://different.example"},
+        json={"username": "ana", "password": "testing-password"},
+    )
+    assert response.status_code == 403

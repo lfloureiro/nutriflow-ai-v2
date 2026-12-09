@@ -73,3 +73,9 @@ output/
 
 # Managed local deployment PIDs and logs (never commit these)
 .nutriflow-local/
+
+# Security reports and visual/academic evidence can contain private information.
+security-reports/
+*.sarif
+artifacts/
+docs/academic/

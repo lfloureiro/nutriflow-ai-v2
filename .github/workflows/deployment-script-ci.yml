@@ -16,7 +16,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Parse PowerShell deployment (without executing it)
         shell: pwsh
@@ -39,7 +41,7 @@ jobs:
           Write-Host "PowerShell syntax and required deployment steps verified."
 
       - name: Use supported Node.js 22 for Vite smoke test
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "22"
 
