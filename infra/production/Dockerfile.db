@@ -1,0 +1,5 @@
+FROM postgres:18.7-alpine3.25
+RUN apk upgrade --no-cache && chown postgres:postgres /var/lib/postgresql
+# Docker initializes the NEW named volume with this directory's ownership.
+# Never attach the former glibc database volume to this musl runtime.
+USER postgres

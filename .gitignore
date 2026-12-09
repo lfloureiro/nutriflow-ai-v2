@@ -48,6 +48,7 @@ logs/
 *.sqlite
 *.sqlite3
 *.db
+!infra/production/Dockerfile.db
 
 # Secrets / certificates
 *.pem
