@@ -158,17 +158,11 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - name: Build or pull the production image on an isolated hosted runner
+      - name: Build the production image on an isolated hosted runner
         env:
           COMPONENT: ${{ matrix.component }}
         run: |
-          if [[ "$COMPONENT" == db ]]; then
-            image=$(python -c "import re; print(re.search(r'image: (postgres:[^\\s]+)', open('infra/production/compose.yml').read()).group(1))")
-            docker pull "$image"
-            docker tag "$image" nutriflow-security:db
-          else
-            docker build --pull -f "infra/production/Dockerfile.$COMPONENT" -t "nutriflow-security:$COMPONENT" .
-          fi
+          docker build --pull -f "infra/production/Dockerfile.$COMPONENT" -t "nutriflow-security:$COMPONENT" .
       - name: Confirm API runtime and migration imports without build tooling
         if: matrix.component == 'api'
         run: |
