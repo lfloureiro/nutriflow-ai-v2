@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18.7-alpine3.25
         env:
           POSTGRES_DB: nutriflow_e2e
           POSTGRES_USER: nutriflow_e2e

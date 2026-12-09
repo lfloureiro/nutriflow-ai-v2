@@ -254,7 +254,7 @@ jobs:
             -e DATABASE_URL=postgresql+psycopg://nutriflow:isolated_ci_only@runtime-db:5432/nutriflow \
             -e APP_ENV=test -e APP_DEBUG=false -e NUTRIFLOW_AUTO_UPDATE_LOCAL_DB=false \
             nutriflow-security:api-tests sh -ec \
-            'python -m alembic upgrade head; python -m alembic check; cd apps/api; python -m pytest -q'
+            'python -m alembic upgrade head; python -m alembic check; cd apps/api; python -m pytest -q -p no:cacheprovider'
       - name: Remove disposable runtime containers and volumes
         if: always()
         run: |

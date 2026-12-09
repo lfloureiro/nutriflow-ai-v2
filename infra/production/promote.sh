@@ -41,7 +41,7 @@ restore_services() {
 }
 trap restore_services ERR
 # Stop API writes during migrations. Database backups are never restored over live writes.
-dc stop web api || true
+dc stop web api
 source_db=$(dc ps -q db)
 [[ -n "$source_db" ]] || { echo 'No running source database; initial installation needs a separate bootstrap.' >&2; false; }
 source_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{.Name}}{{end}}{{end}}' "$source_db")
@@ -53,6 +53,10 @@ test -s "$backup/database.dump"
 docker exec -i "$source_db" pg_restore --list < "$backup/database.dump" > "$backup/database.contents"
 if [[ "$source_volume" != "$target_volume" ]]; then
     prepare_database_volume "$source_db" "$target_volume" "$backup" "$candidate"
+else
+    # An environment override must not silently mount the original glibc cluster
+    # into the new musl image instead of performing the logical transition.
+    docker exec "$source_db" test -f /etc/alpine-release
 fi
 dc up -d --wait db
 dc run --rm --no-deps api python -m alembic upgrade head

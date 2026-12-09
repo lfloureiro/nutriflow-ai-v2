@@ -38,9 +38,10 @@ ficam configuradas em `.github/dependabot.yml`, sem auto-merge.
   explorabilidade: API 61 high (14 com correção indicada); web 13 high (todas com
   correção indicada); DB 215 high e 14 critical. Há repetições da mesma CVE em vários
   pacotes e bibliotecas usadas por utilitários, exigindo análise de aplicabilidade.
-- A nova revisão atualiza os pacotes do sistema das imagens API/web no build. Não
-  troca automaticamente a imagem/volume PostgreSQL nem restaura dados para corrigir
-  CVEs. Atualizar PostgreSQL/base image e testar backup/restore é prioridade separada.
+- A primeira correção atualizou os pacotes do sistema das imagens API/web no build;
+  a revisão seguinte substitui as bases Debian vulneráveis da API e PostgreSQL por
+  Alpine 3.25 atualizado. A API usa Python 3.13; a base continua na mesma major,
+  PostgreSQL 18, atualizada de 18.4 para 18.7. Não foi relaxada a política do scanner.
 - Na execução seguinte (`48403368619`), a imagem web ficou sem high/critical; a API
   ficou com 47 ocorrências de sistema sem correção indicada e 5 ligadas a bibliotecas
   vendorizadas do instalador pip. A imagem final deixa de incluir pip após instalar
@@ -49,6 +50,40 @@ ficam configuradas em `.github/dependabot.yml`, sem auto-merge.
   nas locations retirava a herança dos três headers declarados no server. As
   locations passam a declarar explicitamente esses headers e o CI verifica o Nginx
   real, incluindo respostas de erro, com um upstream fictício sem dados.
+- O scan `48406126947` confirmou zero high/critical na API Alpine e no frontend.
+  O PostgreSQL Alpine também ficou sem high/critical nos pacotes do sistema; restavam
+  26 ocorrências no Go vendorizado pelo utilitário gosu. A imagem passa a executar
+  diretamente como `postgres`, com o volume novo preparado para esse UID, e retira
+  esse utilitário de mudança de utilizador, que deixa de ser necessário. Não se
+  apagam metadados de pacotes nem se escondem resultados do scanner.
+
+## Transição segura da base de dados
+
+O volume glibc antigo **não pode ser montado diretamente na nova imagem musl**.
+O Compose usa um novo volume, `nutriflowai_database_alpine`, mantendo
+`nutriflowai_database` intacto. A promoção constrói as três imagens antes de parar
+web/API; exporta a base antiga com as escritas paradas e antes de substituir o DB.
+Faz restauro lógico numa instância temporária, sem portas publicadas, inicializada
+com ICU en-US e UTF-8. O restauro reconstrói índices com a biblioteca de destino.
+
+Antes de trocar, compara contagens e hashes do conteúdo de todas as tabelas,
+estados de sequências, extensões e quantidade de índices inválidos. Os fingerprints
+ficam privados junto do backup, nunca nos artifacts públicos. Extensões adicionais
+exigem revisão explícita; um volume de destino já existente e não ativo bloqueia
+a promoção para evitar sobrescrever uma tentativa anterior. Em falha, conserva os
+volumes e tenta repor os serviços anteriores; não restaura dumps sobre escritas ativas.
+Depois de uma transição bem-sucedida, os deploys seguintes reutilizam o volume ativo.
+
+O job obrigatório `Production runtime and database migration` ensaia esta transição
+com PostgreSQL Debian 18.4 e dados inteiramente fictícios, incluindo UTF-8, JSON,
+relações e sequências. Verifica também a recusa de um destino já existente. Executa
+migrações, `alembic check` e a suite completa da API na nova imagem musl com a nova
+base. A imagem de testes é uma etapa separada; pip e dependências de testes não
+fazem parte da imagem de produção.
+
+O entrypoint instalado no servidor tem de ser atualizado para esta versão antes
+da primeira promoção destas imagens. Essa atualização é independente de publicar
+a aplicação; os containers e dados em execução só mudam numa promoção explícita.
 
 Relatórios/SBOM ficam nos artifacts de Security CI por 7 dias. Os ficheiros locais
 em `artifacts/security-20261209/` e `security-reports/` são ignorados pelo Git.
@@ -78,8 +113,8 @@ dos resultados de segurança no entrypoint devem fechar essa possibilidade de by
 
 ## Prioridades antes de dados pessoais reais
 
-1. Resolver/triagem das CVEs nas imagens: atualizar os componentes com correção;
-   analisar os restantes por vetor, uso real, privilégio, exposição e compensações.
+1. Manter a análise de CVEs em cada revisão e semanalmente; atualizar componentes
+   e analisar novos resultados por vetor, uso real, privilégio e exposição.
    Não usar `ignore-unfixed` nem uma lista geral de exceções para obter um badge verde.
 2. Substituir credenciais de teste, estabelecer política de palavras-passe,
    recuperação segura, revogação/limpeza de sessões e MFA/Access adequado. Há hashing

@@ -26,7 +26,7 @@ jobs:
       sha: ${{ steps.revision.outputs.sha }}
     services:
       postgres:
-        image: postgres:18.4
+        image: postgres:18.7-alpine3.25
         env:
           POSTGRES_DB: nutriflow_ci
           POSTGRES_USER: nutriflow_ci
@@ -70,7 +70,7 @@ jobs:
           npm run build
       - name: Validar scripts e compose de producao
         run: |
-          bash -n infra/production/promote.sh
+          bash -n infra/production/promote.sh infra/production/database-transition.sh
   security:
     needs: verify
     permissions:

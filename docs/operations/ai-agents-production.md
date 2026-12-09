@@ -47,10 +47,25 @@ guardadas nos caminhos originais, reinstalar a unidade systemd guardada, executa
 `systemctl daemon-reload`, iniciar `nutriflow-backend`, repor Nginx e validar
 `nginx -t` antes do reload. Esta operacao e manual e nao se aplica sobre dados v2.
 
-A promocao v2 faz build antes de interromper servicos, backup DB, pausa escritas,
+A promocao v2 faz build antes de interromper servicos, pausa escritas, backup DB,
 migra e verifica a API. Em falha tenta repor imagens da release anterior, mas nao faz
 restore automatico da DB: migracoes podem exigir intervencao especifica. Backups e
 compatibilidade de esquema sao obrigatorios para um rollback de dados.
+
+### Atualizacao de seguranca preparada em 9 de dezembro
+
+API e PostgreSQL passam a imagens Alpine 3.25 atualizadas; PostgreSQL 18.7 mantem
+a major 18. O novo DB executa como postgres, sem o utilitario gosu. O volume
+`nutriflowai_database` da instalacao inicial nao e reutilizado por musl: a primeira
+promocao exporta a base antiga e restaura num novo `nutriflowai_database_alpine`,
+recriando os indices com ICU en-US. Todos os registos e sequencias sao comparados
+antes da troca. O volume anterior e o dump ficam preservados, sem limpeza automatica.
+Uma tentativa anterior com volume de destino existente bloqueia em vez de sobrescrever.
+
+O Security gate exige tambem um ensaio desta transicao em CI com dados ficticios
+e a suite API completa no novo runtime. Ver detalhes e limites em
+[Seguranca do CI/CD](security-ci.md). Atualizar a copia root-owned de `promote.sh`
+antes da primeira promocao. A instalacao do script nao publica uma nova versao.
 
 ## Instalacao verificada em 8 de dezembro de 2026
 
