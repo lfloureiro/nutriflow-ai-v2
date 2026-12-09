@@ -1,5 +1,9 @@
 FROM postgres:18.7-alpine3.25
-RUN apk upgrade --no-cache && chown postgres:postgres /var/lib/postgresql
+RUN apk upgrade --no-cache \
+    && chown postgres:postgres /var/lib/postgresql \
+    && rm /usr/local/bin/gosu
 # Docker initializes the NEW named volume with this directory's ownership.
 # Never attach the former glibc database volume to this musl runtime.
 USER postgres
+# gosu is unnecessary when the entrypoint already runs as postgres. Removing the
+# unused root-to-user helper also removes its outdated bundled Go standard library.

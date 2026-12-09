@@ -222,10 +222,49 @@ jobs:
             sbom.cdx.json
           retention-days: 7
 
+  runtime:
+    name: Production runtime and database migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - name: Validate production shell syntax
+        run: bash -n infra/production/promote.sh infra/production/database-transition.sh security/test_database_transition.sh
+      - name: Build patched database and API test runtime
+        run: |
+          docker build --pull -f infra/production/Dockerfile.db -t nutriflow-security:db .
+          docker build --pull --target tests -f infra/production/Dockerfile.api -t nutriflow-security:api-tests .
+      - name: Rehearse database transition without production data
+        run: bash security/test_database_transition.sh
+      - name: Test migrations and full API suite in the new native runtime
+        run: |
+          docker network create runtime-test
+          docker run -d --name runtime-db --network runtime-test \
+            -e POSTGRES_DB=nutriflow -e POSTGRES_USER=nutriflow -e POSTGRES_PASSWORD=isolated_ci_only \
+            -e 'POSTGRES_INITDB_ARGS=--locale-provider=icu --icu-locale=en-US --locale=C.UTF-8' \
+            nutriflow-security:db
+          for attempt in {1..60}; do
+            if docker exec runtime-db pg_isready -h 127.0.0.1 -U nutriflow -d nutriflow >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker run --rm --network runtime-test \
+            -e DATABASE_URL=postgresql+psycopg://nutriflow:isolated_ci_only@runtime-db:5432/nutriflow \
+            -e APP_ENV=test -e APP_DEBUG=false -e NUTRIFLOW_AUTO_UPDATE_LOCAL_DB=false \
+            nutriflow-security:api-tests sh -ec \
+            'python -m alembic upgrade head; python -m alembic check; cd apps/api; python -m pytest -q'
+      - name: Remove disposable runtime containers and volumes
+        if: always()
+        run: |
+          docker rm -fv runtime-db 2>/dev/null || true
+          docker network rm runtime-test 2>/dev/null || true
+
   security-gate:
     name: Security gate
     if: ${{ always() }}
-    needs: [dependencies, dependency-review, secrets, codeql, infrastructure, images]
+    needs: [dependencies, dependency-review, secrets, codeql, infrastructure, images, runtime]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
