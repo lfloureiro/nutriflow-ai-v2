@@ -169,6 +169,11 @@ jobs:
           else
             docker build --pull -f "infra/production/Dockerfile.$COMPONENT" -t "nutriflow-security:$COMPONENT" .
           fi
+      - name: Confirm API runtime and migration imports without build tooling
+        if: matrix.component == 'api'
+        run: |
+          docker run --rm -e APP_ENV=production -e APP_DEBUG=false nutriflow-security:api \
+            python -c "from app.main import app; import alembic.command; assert not app.debug; print('API and migrations import successfully.')"
       - name: Report all severities, including unfixed CVEs
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

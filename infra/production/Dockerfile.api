@@ -3,7 +3,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 COPY apps/api/ ./apps/api/
-RUN python -m pip install --no-cache-dir ./apps/api && useradd --uid 10001 --create-home app
+RUN python -m pip install --no-cache-dir ./apps/api && python -m pip uninstall -y pip && useradd --uid 10001 --create-home app
 COPY database/ ./database/
 COPY alembic.ini ./
 RUN mkdir -p /data/recipe-images && chown -R app:app /data

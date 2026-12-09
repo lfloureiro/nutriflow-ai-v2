@@ -16,7 +16,7 @@ def main():
                 except HTTPError as error:
                     response = error
                 break
-            except URLError:
+            except (URLError, ConnectionError, TimeoutError):
                 if attempt == 9:
                     raise
                 time.sleep(1)

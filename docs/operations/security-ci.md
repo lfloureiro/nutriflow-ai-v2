@@ -41,6 +41,10 @@ ficam configuradas em `.github/dependabot.yml`, sem auto-merge.
 - A nova revisão atualiza os pacotes do sistema das imagens API/web no build. Não
   troca automaticamente a imagem/volume PostgreSQL nem restaura dados para corrigir
   CVEs. Atualizar PostgreSQL/base image e testar backup/restore é prioridade separada.
+- Na execução seguinte (`48403368619`), a imagem web ficou sem high/critical; a API
+  ficou com 47 ocorrências de sistema sem correção indicada e 5 ligadas a bibliotecas
+  vendorizadas do instalador pip. A imagem final deixa de incluir pip após instalar
+  a aplicação; o CI confirma os imports da API e Alembic sem essa ferramenta.
 - Foi identificada uma falha de herança de headers Nginx: `add_header Cache-Control`
   nas locations retirava a herança dos três headers declarados no server. As
   locations passam a declarar explicitamente esses headers e o CI verifica o Nginx
@@ -61,6 +65,10 @@ O scan semanal e Dependabot só ficam agendados depois de integrar os ficheiros 
 branch default. A promoção usa o workflow reutilizável e só instala o SHA verificado;
 esta revisão não cria uma tag de produção e não altera o servidor em funcionamento.
 Imagens são construídas em runners isolados, sem os ficheiros privados de produção.
+São imagens candidatas da revisão, não uma leitura dos containers em execução.
+O servidor ainda reconstrói as imagens no deploy e as dependências Python usam
+intervalos de versões: falta um lock Python, build único com proveniência/assinatura
+e promoção por digest, além de scan periódico do digest efetivamente publicado.
 
 Ainda é necessário proteger main e os workflows/ambiente de produção. Versões antigas
 do workflow de promoção e a execução manual do entrypoint root não são abrangidas
@@ -90,6 +98,8 @@ dos resultados de segurança no entrypoint devem fechar essa possibilidade de by
 8. DAST autenticado em staging (por exemplo ZAP), controlo de uploads/URLs externas
    e SSRF, CSP, HSTS no ponto HTTPS, cadeia de proxies/IP efetivo do rate limit,
    alertas operacionais e resposta a incidentes. DAST em produção não foi executado.
+9. Completar a cadeia de fornecimento: lock Python, digests das imagens base, imagens
+   publicadas/assinadas em CI, promoção do artefacto analisado e scan do digest em execução.
 
 ## Fontes primárias
 
