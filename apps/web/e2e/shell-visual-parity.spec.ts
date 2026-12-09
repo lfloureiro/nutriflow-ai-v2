@@ -115,15 +115,33 @@ for (const theme of ["light", "dark"] as const) {
       const tiles = document.querySelectorAll<HTMLElement>(".nf-home .nf-day-slot");
       const hero = document.querySelector<HTMLElement>(".nf-home .nf-meal-hero");
       const screen = document.querySelector<HTMLElement>(".nf-home");
+      const slots = document.querySelector<HTMLElement>(".nf-home .nf-day-slots");
+      const today = document.querySelector<HTMLElement>(".nf-home .nf-today-section");
+      const actions = document.querySelector<HTMLElement>(".nf-home .nf-home-actions-v3");
+      if (!screen || !slots || !today || !actions) throw new Error("Missing dashboard layout regions");
+      const track = slots.getBoundingClientRect();
       return {
         meals: tiles.length,
-        cardHeight: tiles[0]?.getBoundingClientRect().height ?? 0,
+        // Meal cards fill the available grid track: their height grows with
+        // viewport height. Check containment, rather than a fixed pixel cap.
+        cardsContained: [...tiles].every(tile => {
+          const box = tile.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 &&
+            box.left >= track.left - 1 && box.right <= track.right + 1 &&
+            box.top >= track.top - 1 && box.bottom <= track.bottom + 1;
+        }),
+        todayBottom: today.getBoundingClientRect().bottom,
+        actionsTop: actions.getBoundingClientRect().top,
+        screenBottom: screen.getBoundingClientRect().bottom,
+        viewportHeight: document.documentElement.clientHeight,
         heroHeight: hero?.getBoundingClientRect().height ?? 0,
         screenWidth: screen?.getBoundingClientRect().width ?? 0,
       };
     });
     expect(density.meals).toBe(4);
-    expect(density.cardHeight).toBeLessThanOrEqual(370);
+    expect(density.cardsContained).toBe(true);
+    expect(density.todayBottom).toBeLessThanOrEqual(density.actionsTop + 1);
+    expect(density.screenBottom).toBeLessThanOrEqual(density.viewportHeight + 1);
     expect(density.heroHeight).toBeLessThanOrEqual(260);
     const arrangement=await page.evaluate(() => {
       const root=document.querySelector<HTMLElement>(".nf-home");

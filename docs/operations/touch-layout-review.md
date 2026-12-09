@@ -32,3 +32,16 @@ Auditoria visual adicional em Chromium/Edge com dados sintéticos: configuraçã
 perfil individual e detalhe de receita nas larguras 390, 820 e 1180, nos dois temas.
 As capturas de revisão ficam em `artifacts/responsive-review/` e não entram no Git.
 Esta validação por emulação não substitui uma passagem num iPad físico com Safari.
+
+## Correção do CI — 9 de dezembro
+
+O run E2E `48179411279` passou 67 testes e falhou dois, em claro e escuro, no
+limite fixo de 370 px para os cartões de refeições do dashboard. A grelha fluida
+produzia 373,984375 px numa janela de 1280×900, com todos os painéis dentro do ecrã.
+A captura de falha confirmou que não havia corte nem sobreposição.
+
+O teste passa a verificar as quatro refeições visíveis, contenção dos cartões na
+grelha, separação entre o painel do dia e as ações e encaixe do dashboard na janela.
+Não aumenta o limite arbitrário nem altera o layout aprovado. Web CI e UX E2E usam
+`npm ci`, como a promoção para produção, para instalar as mesmas versões do lockfile.
+Estas alterações são apenas de testes/CI; não promovem uma nova versão da aplicação.

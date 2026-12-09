@@ -55,7 +55,7 @@ jobs:
         working-directory: apps/web
         run: |
           npm install --global npm@11.12.1
-          npm install --no-package-lock --ignore-scripts
+          npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Launch isolated API and Vite
         run: |
