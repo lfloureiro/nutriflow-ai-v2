@@ -2,6 +2,8 @@ name: API CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -10,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: api-ci-${{ github.ref }}
+  group: api-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,7 +21,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18.7-alpine3.25
         env:
           POSTGRES_DB: nutriflow
           POSTGRES_USER: nutriflow
@@ -39,10 +41,12 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
           cache: pip

@@ -2,6 +2,8 @@ name: Web CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -10,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: web-ci-${{ github.ref }}
+  group: web-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,10 +25,12 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "22"
           package-manager-cache: false
@@ -35,10 +39,13 @@ jobs:
         run: npm install --global npm@11.12.1
 
       - name: Install web dependencies
-        run: npm install --no-package-lock --ignore-scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run web tests
         run: npm run test
+
+      - name: Verify generated recipe image assets
+        run: node scripts/verify-generated-images.mjs
 
       - name: Type-check and build web app
         run: npm run build

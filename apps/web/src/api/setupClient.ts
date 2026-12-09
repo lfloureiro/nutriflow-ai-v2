@@ -19,6 +19,7 @@ async function setupRequest<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.body !== undefined) headers.set("Content-Type", "application/json");
   const response = await fetch(buildApiUrl(path), { ...init, headers });
   if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event("nutriflow-session-expired"));
     let message = response.statusText || `HTTP ${response.status}`;
     try {
       const payload = (await response.json()) as { detail?: unknown };

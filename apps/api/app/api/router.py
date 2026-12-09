@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.api.routes.auth import router as auth_router
 from app.api.routes.dietary_review import router as dietary_review_router
 from app.api.routes.families import router as families_router
 from app.api.routes.health import router as health_router
@@ -30,8 +31,10 @@ from app.api.routes.shared_practical_recommendations import (
 )
 from app.api.routes.weekly_frequency_progress import router as weekly_frequency_progress_router
 from app.api.routes.weekly_planning import router as weekly_planning_router
+from app.services.account import enforce_account_access
 
-api_router = APIRouter(prefix="/api")
+api_router = APIRouter(prefix="/api", dependencies=[Depends(enforce_account_access)])
+api_router.include_router(auth_router)
 api_router.include_router(recipe_variants_router)
 api_router.include_router(dietary_review_router)
 

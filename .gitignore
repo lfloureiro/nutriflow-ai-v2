@@ -48,6 +48,7 @@ logs/
 *.sqlite
 *.sqlite3
 *.db
+!infra/production/Dockerfile.db
 
 # Secrets / certificates
 *.pem
@@ -70,3 +71,12 @@ recipe_nutrition_export.json
 # Generated installation metadata and private rendered documents
 output/
 *.egg-info/
+
+# Managed local deployment PIDs and logs (never commit these)
+.nutriflow-local/
+
+# Security reports and visual/academic evidence can contain private information.
+security-reports/
+*.sarif
+artifacts/
+docs/academic/

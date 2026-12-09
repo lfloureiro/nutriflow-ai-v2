@@ -142,6 +142,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event("nutriflow-session-expired"));
     throw new ApiError(await errorMessage(response), response.status);
   }
   if (response.status === 204) {

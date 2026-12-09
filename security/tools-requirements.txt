@@ -1,0 +1,2 @@
+# Scanner tooling only; not installed in the production application.
+pip-audit==2.10.1

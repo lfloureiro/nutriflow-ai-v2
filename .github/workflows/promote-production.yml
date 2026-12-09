@@ -1,0 +1,96 @@
+name: NutriFlow AI - promover para prod
+on:
+  push:
+    tags: ['production-*']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag ou SHA a verificar e promover
+        required: true
+        default: codex/ux-drawer-next-batch-20261119
+        type: string
+      promover_para_prod:
+        description: Publicar no ai-agents depois das verificacoes
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: nutriflowai-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+    services:
+      postgres:
+        image: postgres:18.7-alpine3.25
+        env:
+          POSTGRES_DB: nutriflow_ci
+          POSTGRES_USER: nutriflow_ci
+          POSTGRES_PASSWORD: isolated_ci_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nutriflow_ci -d nutriflow_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://nutriflow_ci:isolated_ci_only@127.0.0.1:5432/nutriflow_ci
+      APP_ENV: test
+      APP_DEBUG: 'false'
+      NUTRIFLOW_AUTO_UPDATE_LOCAL_DB: 'false'
+      NUTRIFLOW_RECIPE_IMAGE_GENERATION_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Validar API numa base isolada
+        run: |
+          python -m pip install -e './apps/api[dev]'
+          python -m alembic upgrade head
+          python -m alembic check
+          cd apps/api
+          python -m pytest -q
+      - name: Validar frontend e build
+        working-directory: apps/web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run test
+          npm run build
+      - name: Validar scripts e compose de producao
+        run: |
+          bash -n infra/production/promote.sh infra/production/database-transition.sh
+  security:
+    needs: verify
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: ./.github/workflows/security.yml
+    with:
+      ref: ${{ needs.verify.outputs.sha }}
+  deploy:
+    if: github.event_name == 'push' || inputs.promover_para_prod
+    needs: [verify, security]
+    runs-on: [self-hosted, linux, nutriflowai-production]
+    environment:
+      name: production
+      url: https://nutriflow.lptd.casa
+    steps:
+      - name: Promover o SHA verificado
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          [[ "$VERIFIED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          sudo -n /usr/local/sbin/nutriflowai-promote "$VERIFIED_SHA"

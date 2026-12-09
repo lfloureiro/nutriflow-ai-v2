@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import App from "./App";
+import AccountAccess from "./AccountAccess";
 import { I18nProvider } from "./i18n";
 import "./design-tokens.css";
 import "./styles.css";
@@ -36,10 +36,18 @@ createRoot(root).render(
   <StrictMode>
     <ThemeProvider>
       <I18nProvider>
-        <App />
+        <AccountAccess />
       </I18nProvider>
     </ThemeProvider>
   </StrictMode>,
 );
 
 import "./ux-workflow.css";
+import "./weekly-matrix.css";
+import "./next-meal-hero.css";
+import "./week-reference.css";
+import "./shell-prototype.css";
+import "./screen-reference.css";
+import "./viewport-density.css";
+import "./compact-desktop-reference.css";
+import "./touch-layout.css";

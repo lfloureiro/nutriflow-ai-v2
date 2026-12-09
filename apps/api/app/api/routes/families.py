@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -32,9 +32,17 @@ router = APIRouter(prefix="/families", tags=["families"])
 def create_family_endpoint(
     data: FamilyCreate,
     db: Annotated[Session, Depends(get_db)],
+    request: Request,
 ) -> FamilyRead:
     try:
-        return create_family(db, data)
+        from app.models.account import FamilyMembership
+        from app.services.account import auth_enabled, current_account
+        family = create_family(db, data, commit=not auth_enabled())
+        if auth_enabled():
+            account = current_account(request, db)
+            db.add(FamilyMembership(account_id=account.id, family_id=family.id))
+            db.commit()
+        return family
     except FamilyDiscoveryConfigurationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
