@@ -131,6 +131,7 @@ jobs:
           persist-credentials: false
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.77.0
           scan-type: config
           scan-ref: infra/production
           severity: HIGH,CRITICAL
@@ -171,6 +172,7 @@ jobs:
       - name: Report all severities, including unfixed CVEs
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.77.0
           image-ref: nutriflow-security:${{ matrix.component }}
           scanners: vuln
           format: json
@@ -179,6 +181,7 @@ jobs:
       - name: Block high and critical CVEs
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.77.0
           image-ref: nutriflow-security:${{ matrix.component }}
           scanners: vuln
           severity: HIGH,CRITICAL
@@ -190,12 +193,27 @@ jobs:
         if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.77.0
           image-ref: nutriflow-security:${{ matrix.component }}
           scanners: vuln
           format: cyclonedx
           output: sbom.cdx.json
           exit-code: '0'
           skip-setup-trivy: true
+      - name: Verify real Nginx security headers, including error responses
+        if: ${{ matrix.component == 'web' && !cancelled() }}
+        run: |
+          docker network create security-probe
+          docker run -d --name api --network security-probe --entrypoint sleep nutriflow-security:web 180
+          docker run -d --name security-web --network security-probe \
+            --read-only --tmpfs /tmp --cap-drop ALL \
+            -p 127.0.0.1:18081:8080 nutriflow-security:web
+          python security/check_headers.py http://127.0.0.1:18081
+      - name: Remove isolated header-test containers
+        if: ${{ matrix.component == 'web' && always() }}
+        run: |
+          docker rm -f security-web api 2>/dev/null || true
+          docker network rm security-probe 2>/dev/null || true
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: ${{ !cancelled() }}
         with:
